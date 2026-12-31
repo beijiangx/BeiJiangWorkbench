@@ -86,6 +86,7 @@ main{position:relative}.hero-extras{position:relative;width:min(860px,100%);heig
 /* Mailbox lives next to the personal site link, not in the main navigation. */
 .header-left{display:flex;align-items:center;gap:9px;flex-shrink:0}.mail-button{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#ffffffed;color:#b46d9e;box-shadow:0 3px 0 #3954a037;transition:transform .2s,background .2s}.mail-button svg{width:20px;height:20px}.mail-button:hover{transform:translateY(-2px) rotate(-6deg)}.mail-button[aria-current=page]{background:#ffe0ed;color:#a54d85}#feedback a.feedback-card,#feedback a.feedback-card:hover,#feedback a.feedback-card:visited{text-decoration:none;color:#53658a}#feedback .feedback-card strong{font-family:"Xiaolai SC","Xiaolai","Microsoft YaHei",sans-serif;font-size:19px;font-weight:600}#feedback .feedback-card small{color:#687697;text-decoration:none}#feedback .feedback-card{border-radius:20px}
 @media(max-width:670px){.header-left{gap:6px}.mail-button{width:30px;height:30px}.mail-button svg{width:17px;height:17px}}@media(max-width:450px){.header-left{gap:5px}header{column-gap:4px}}
+#download-thanks{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:10001;background:#fff4fa;color:#895c99;border:2px solid white;border-radius:24px;padding:12px 22px;box-shadow:0 4px 0 #e7a8c7,0 8px 24px #26396344;font-size:16px;text-align:center;width:max-content;max-width:90vw;pointer-events:none}.bj-click-particle{position:fixed;z-index:10000;pointer-events:none;line-height:1;text-shadow:0 1px 3px #805f9c99,0 0 5px white;transform:translate(-50%,-50%);font-family:system-ui,sans-serif!important}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&amp;display=swap">
 </head>
 <body>
@@ -116,6 +117,14 @@ main{position:relative}.hero-extras{position:relative;width:min(860px,100%);heig
 <footer>✦　北酱QwQ　/　BEIJIANG WORKBENCH　✦</footer></main>
 <div id="status" role="status"></div>
 <script>
+(function(){
+let timer;
+const messages={zh:'感谢使用北酱的小工具！',en:'Thank you for using BeiJiang’s little tools!',ja:'北酱のツールを使ってくれてありがとう！'};
+function thanks(){let p=document.getElementById('download-thanks');if(!p){p=document.createElement('div');p.id='download-thanks';p.setAttribute('role','status');document.body.appendChild(p);}const l=document.documentElement.lang.split('-')[0];p.textContent='♡ '+(messages[l]||messages.zh);p.hidden=false;clearTimeout(timer);timer=setTimeout(()=>p.hidden=true,4500);}
+document.addEventListener('click',function(e){const target=e.target instanceof Element?e.target:e.target.parentElement;if(!target)return;const link=target.closest('#download,.release');if(link){link.target='_blank';link.rel='noopener noreferrer';thanks();}},true);
+document.addEventListener('pointerdown',function(e){const t=e.target;if(!(t instanceof Element)||t.closest('.book,header,footer,.hero-note,.hero-tools,#status,#download-thanks')||e.button!==0)return;for(let i=0;i<8;i++){const p=document.createElement('span');p.className='bj-click-particle';p.setAttribute('aria-hidden','true');p.textContent=['✦','♡','✧','♥'][i%4];p.style.left=e.clientX+'px';p.style.top=e.clientY+'px';const a=i*Math.PI/4,d=32+Math.random()*48;p.style.color=['#fff','#ff91bd','#b6c6ff','#ffe39a'][i%4];p.style.fontSize=(18+Math.random()*10)+'px';document.body.appendChild(p);if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&p.animate){p.animate([{transform:'translate(-50%,-50%) scale(.7)',opacity:1},{transform:'translate('+Math.cos(a)*d+'px,'+(Math.sin(a)*d-15)+'px) rotate(30deg) scale(1.1)',opacity:0}],{duration:850,easing:'ease-out',fill:'forwards'});}setTimeout(()=>p.remove(),850);}},true);
+})();
+</script><script>
 const el=id=>document.getElementById(id);
 const tabs=[...document.querySelectorAll('nav [data-page]'),el('feedback')&&document.querySelector('.mail-button')].filter(Boolean);
 function route(){
@@ -158,6 +167,4 @@ async function update(){
  }catch{}
 }
 update();
-document.addEventListener('click',e=>{if(e.target.closest('.book,header,footer,.hero-note,.hero-tools,#status')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<6;i++){const p=document.createElement('span');p.className='click-spark';p.setAttribute('aria-hidden','true');p.textContent=['✦','♡','✧','♥'][Math.floor(Math.random()*4)];p.style.left=e.clientX+'px';p.style.top=e.clientY+'px';const a=i*Math.PI/3+Math.random()*.4,d=25+Math.random()*40;p.style.setProperty('--dx',Math.cos(a)*d+'px');p.style.setProperty('--dy',Math.sin(a)*d-12+'px');p.style.setProperty('--rot',(Math.random()*100-50)+'deg');p.style.setProperty('--spark-size',(12+Math.random()*10)+'px');p.style.setProperty('--spark-color',['#fff','#ffc3d9','#b9c9ff','#ffe7a5'][i%4]);document.body.append(p);setTimeout(()=>p.remove(),850);}});
-document.addEventListener('click',e=>{if(e.target.closest('#download,.release'))notify('感谢使用北酱的小工具！');});
 </script></body></html>
