@@ -45,6 +45,14 @@ namespace BeiJiangTools.Workbench
 
         private void OnDisable()
         {
+            if (ownedImages != null)
+            {
+                foreach (var image in ownedImages)
+                    if (image != null) DestroyImmediate(image);
+                ownedImages.Clear();
+            }
+            icons?.Clear();
+            portrait = null;
             if (rowGradients != null)
             {
                 foreach (var texture in rowGradients.Values)
@@ -85,16 +93,57 @@ namespace BeiJiangTools.Workbench
         private Color Accent => skin ? new Color(.53f,.81f,1f) : new Color(.09f,.32f,.59f);
         private Color Gold => skin ? new Color(1f,.85f,.43f) : new Color(.55f,.32f,.02f);
 
+        [NonSerialized] private List<Texture2D> ownedImages;
+
+        private Texture2D LoadArtwork(string path)
+        {
+            Texture2D copy = null;
+            try
+            {
+                string file = path;
+                if (path.StartsWith("Packages/", StringComparison.Ordinal))
+                {
+                    var package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath(path);
+                    if (package != null)
+                        file = System.IO.Path.Combine(package.resolvedPath,
+                            path.Substring(("Packages/" + package.name + "/").Length));
+                }
+                if (System.IO.File.Exists(file))
+                {
+                    var bytes = System.IO.File.ReadAllBytes(file);
+                    copy = new Texture2D(2, 2, TextureFormat.RGBA32, false, false)
+                    {
+                        name = System.IO.Path.GetFileNameWithoutExtension(path),
+                        hideFlags = HideFlags.HideAndDontSave,
+                        filterMode = FilterMode.Bilinear,
+                        wrapMode = TextureWrapMode.Clamp
+                    };
+                    if (ImageConversion.LoadImage(copy, bytes, true))
+                    {
+                        if (ownedImages == null) ownedImages = new List<Texture2D>();
+                        ownedImages.Add(copy);
+                        return copy;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[北酱工作台] 图片读取失败 " + path + " " + e.Message);
+            }
+            if (copy != null) DestroyImmediate(copy);
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
         private void InitLayout()
         {
-            if (order != null) return;
+            if (order != null && portrait != null) return;
             var ids = BeiJiangToolRegistry.Tools.Select(x => x.Info.Id).ToList();
             order = EditorPrefs.GetString(Pref + "Order", "").Split('|').Where(ids.Contains)
                 .Concat(ids).Distinct().ToList();
             pinned = new HashSet<string>(EditorPrefs.GetString(Pref + "Pins", "").Split('|').Where(ids.Contains));
             string path = AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(this));
             if (!string.IsNullOrEmpty(path))
-                portrait = AssetDatabase.LoadAssetAtPath<Texture2D>(path.Substring(0, path.LastIndexOf('/') + 1) + "BeiJiangAvatar.png");
+                portrait = LoadArtwork(path.Substring(0, path.LastIndexOf('/') + 1) + "BeiJiangAvatar.png");
         }
 
         private void SaveLayout()
@@ -253,7 +302,7 @@ namespace BeiJiangTools.Workbench
                     {
                         GUILayout.Space(3);
                         GUILayout.Label("北酱改模工作台", headingStyle);
-                        GUILayout.Label("Avatar Workbench   /   1.21", new GUIStyle(EditorStyles.miniBoldLabel)
+                        GUILayout.Label("Avatar Workbench   /   1.21.1", new GUIStyle(EditorStyles.miniBoldLabel)
                             { normal = { textColor = Accent } });
                     }
                     GUILayout.FlexibleSpace();
@@ -332,7 +381,7 @@ namespace BeiJiangTools.Workbench
             {
                 string path = AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(this));
                 if (!string.IsNullOrEmpty(path))
-                    icon = AssetDatabase.LoadAssetAtPath<Texture2D>(path.Substring(0, path.LastIndexOf('/') + 1) + "Icons/" + id + ".png");
+                    icon = LoadArtwork(path.Substring(0, path.LastIndexOf('/') + 1) + "Icons/" + id + ".png");
                 icons[id] = icon;
             }
             if (icon == null) return;

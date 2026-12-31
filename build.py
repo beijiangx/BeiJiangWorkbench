@@ -14,7 +14,9 @@ for p in sorted(src.rglob('*')):
     guid=uuid.uuid5(uuid.NAMESPACE_URL,name+'/'+p.relative_to(src).as_posix()).hex
     importer='folderAsset: yes\nDefaultImporter' if p.is_dir() else {'.cs':'MonoImporter','.asmdef':'AssemblyDefinitionImporter','.png':'TextureImporter','.json':'PackageManifestImporter'}[p.suffix]
     data='fileFormatVersion: 2\nguid: '+guid+'\n'+importer+':\n  externalObjects: {}\n'
-    if p.suffix=='.png':data+='  mipmaps:\n    enableMipMap: 0\n  alphaIsTransparency: 1\n  textureType: 0\n  npotScale: 0\n'
+    if p.suffix=='.png':
+        template=(src/'Editor/Core/BeiJiangAvatar.png.meta').read_text('utf8')
+        data=data.split('TextureImporter:')[0]+'TextureImporter:'+template.split('TextureImporter:',1)[1]
     if p.suffix=='.cs':data+='  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n  icon: {instanceID: 0}\n'
     m.write_text(data,encoding='utf8',newline='\n')
 file='dist/'+name+'-'+version+'.zip'
