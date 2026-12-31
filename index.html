@@ -87,6 +87,44 @@ main{position:relative}.hero-extras{position:relative;width:min(860px,100%);heig
 .header-left{display:flex;align-items:center;gap:9px;flex-shrink:0}.mail-button{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#ffffffed;color:#b46d9e;box-shadow:0 3px 0 #3954a037;transition:transform .2s,background .2s}.mail-button svg{width:20px;height:20px}.mail-button:hover{transform:translateY(-2px) rotate(-6deg)}.mail-button[aria-current=page]{background:#ffe0ed;color:#a54d85}#feedback a.feedback-card,#feedback a.feedback-card:hover,#feedback a.feedback-card:visited{text-decoration:none;color:#53658a}#feedback .feedback-card strong{font-family:"Xiaolai SC","Xiaolai","Microsoft YaHei",sans-serif;font-size:19px;font-weight:600}#feedback .feedback-card small{color:#687697;text-decoration:none}#feedback .feedback-card{border-radius:20px}
 @media(max-width:670px){.header-left{gap:6px}.mail-button{width:30px;height:30px}.mail-button svg{width:17px;height:17px}}@media(max-width:450px){.header-left{gap:5px}header{column-gap:4px}}
 #download-thanks{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:10001;background:#fff4fa;color:#895c99;border:2px solid white;border-radius:24px;padding:12px 22px;box-shadow:0 4px 0 #e7a8c7,0 8px 24px #26396344;font-size:16px;text-align:center;width:max-content;max-width:90vw;pointer-events:none}.bj-click-particle{position:fixed;z-index:10000;pointer-events:none;line-height:1;text-shadow:0 1px 3px #805f9c99,0 0 5px white;transform:translate(-50%,-50%);font-family:system-ui,sans-serif!important}
+
+/* Gentle seasonal and interactive details */
+body:before{inset:-12px;transform:translate3d(var(--bg-x,0px),var(--bg-y,0px),0)}
+.hero-notes{translate:var(--note-x,0px) var(--note-y,0px)}
+.hero-tools{translate:var(--tool-x,0px) var(--tool-y,0px)}
+.bj-greeting{margin:0 0 9px;color:#52618a;font-size:14px;letter-spacing:.03em}
+.btn{position:relative;overflow:hidden;isolation:isolate}
+.btn:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 25%,#ffffff12 38%,#ffffff80 50%,#ffffff12 62%,transparent 75%);transform:translateX(-130%);z-index:1}
+.btn:hover:after,.btn:focus-visible:after{animation:bj-shine .8s ease-out}
+@keyframes bj-shine{to{transform:translateX(130%)}}
+section{animation:bj-page .42s cubic-bezier(.2,.75,.25,1) both}
+@keyframes bj-page{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.guide[open] .guide-body{animation:bj-page .28s ease-out both}
+.hero-tool:hover img,.hero-tool:focus-visible img{animation:bj-bounce .65s ease-in-out}
+.hero-tool[data-guide="0"]:hover img{animation:bj-wiggle .65s ease-in-out}
+.hero-tool[data-guide="1"]:hover img{animation:bj-tilt .65s ease-in-out}
+.hero-tool[data-guide="2"]:hover img{animation:bj-slide .55s ease-in-out}
+.hero-tool[data-guide="3"]:hover img{animation:bj-color .8s ease-in-out}
+.hero-tool[data-guide="4"]:hover img{animation:bj-flip .65s ease-in-out}
+.hero-tool[data-guide="5"]:hover img{animation:bj-flash .6s ease-in-out}
+.hero-tool[data-guide="6"]:hover img{animation:bj-bounce .65s ease-in-out}
+.hero-tool[data-guide="7"]:hover img{animation:bj-spin .8s ease-in-out}
+@keyframes bj-wiggle{25%{transform:rotate(-13deg)}60%{transform:rotate(12deg)}}
+@keyframes bj-tilt{50%{transform:rotate(-18deg) scale(1.12)}}
+@keyframes bj-slide{30%{transform:translateX(-3px)}65%{transform:translateX(3px)}}
+@keyframes bj-color{50%{filter:hue-rotate(85deg) saturate(1.4)}}
+@keyframes bj-flip{50%{transform:scaleX(.25)}}
+@keyframes bj-flash{30%{filter:brightness(2.4);transform:scale(.92)}65%{transform:scale(1.08)}}
+@keyframes bj-bounce{45%{transform:translateY(-4px) scale(1.1)}}
+@keyframes bj-spin{to{transform:rotate(360deg)}}
+#bj-season{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+main{z-index:1}
+.bj-season-item{position:absolute;top:-24px;left:var(--sx);width:var(--sz);height:var(--sz);opacity:var(--op);animation:bj-season-fall var(--dur) linear infinite;animation-delay:var(--delay);will-change:transform}
+.bj-season-item svg{width:100%;height:100%;display:block;stroke:none;fill:currentColor}
+.bj-season-item.bubble{top:auto;bottom:-24px;animation-name:bj-season-rise;border:1px solid #fff9;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff9,transparent 35%,#b9e8ff44 70%,#fff7)}
+@keyframes bj-season-fall{0%{transform:translate3d(0,-20px,0) rotate(0)}50%{transform:translate3d(var(--drift),50vh,0) rotate(95deg)}100%{transform:translate3d(0,calc(100vh + 50px),0) rotate(190deg)}}
+@keyframes bj-season-rise{0%{transform:translate3d(0,20px,0)}50%{transform:translate3d(var(--drift),-50vh,0)}100%{transform:translate3d(0,calc(-100vh - 50px),0)}}
+@media(prefers-reduced-motion:reduce){#bj-season{display:none}body:before{transform:none}.hero-notes,.hero-tools{translate:none}}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&amp;display=swap">
 </head>
 <body>
@@ -97,7 +135,7 @@ main{position:relative}.hero-extras{position:relative;width:min(860px,100%);heig
 <div class="cover"><img class="logo" src="https://beiqwq.crd.co/assets/images/image01.png?v=35422cf4" alt="北酱QwQ">
 <h1><span>北酱工作台</span></h1>
 <p class="note">我平时改 VRChat 模型用的小工具，<br>攒着攒着，就做成了一个工作台。</p></div>
-<div class="actions"><p class="meta">Unity 2022.3　 /　 <span id="version">v1.21.0</span></p>
+<div class="actions"><p class="bj-greeting" id="bj-greeting"></p><p class="meta">Unity 2022.3　 /　 <span id="version">v1.21.0</span></p>
 <a id="add" class="btn" href="vcc://vpm/addRepo?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbeijiangx%2FBeiJiangWorkbench%2Fmain%2Findex.json"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>添加到 VCC</a>
 <a class="btn" id="download" href="https://raw.githubusercontent.com/beijiangx/BeiJiangWorkbench/main/dist/com.beijiangx.workbench-1.21.0.zip"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 ZIP</a>
 <button class="copy" data-copy>复制 VCC 仓库地址</button></div></section>
@@ -183,5 +221,22 @@ function tick(){const now=performance.now();points=points.filter(p=>now-p.t<500)
 const fade=Math.pow(Math.max(0,1-(now-last)/500),.85);for(let i=0;i<segments.length;i++){const {g,glow,line}=segments[i];if(i+1>=samples.length){g.style.display='none';continue;}g.style.display='';const a=samples[i],b=samples[i+1],prev=samples[Math.max(0,i-1)],next=samples[Math.min(samples.length-1,i+2)];const path='M '+a.x+' '+a.y+' C '+(a.x+(b.x-prev.x)/6)+' '+(a.y+(b.y-prev.y)/6)+' '+(b.x-(next.x-a.x)/6)+' '+(b.y-(next.y-a.y)/6)+' '+b.x+' '+b.y;const strength=Math.pow(1-i/160,1.3)*Math.max(0,1-(now-a.t)/500)*Math.sqrt(fade);g.style.opacity=String(strength);glow.setAttribute('d',path);line.setAttribute('d',path);glow.setAttribute('stroke-width',String(2+3*strength));line.setAttribute('stroke-width',String(.45+2.05*strength));}raf=points.length?requestAnimationFrame(tick):0;}
 function move(e){const events=e.getCoalescedEvents?.()||[];const batch=events.length?events:[e];for(const p of batch){const now=performance.now(),prev=points[points.length-1];if(prev&&Math.hypot(p.clientX-prev.x,p.clientY-prev.y)<.35)continue;if(prev&&now-prev.t>400)points=[];points.push({x:p.clientX,y:p.clientY,t:now});last=now;}if(points.length>420)points.splice(0,points.length-420);if(!raf)raf=requestAnimationFrame(tick);}
 document.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')move(e);},true);
+})();
+</script><script>
+(function(){
+const reduced=matchMedia('(prefers-reduced-motion: reduce)'),root=document.documentElement;
+let tx=0,ty=0,x=0,y=0,frame=0;
+function animate(){x+=(tx-x)*.085;y+=(ty-y)*.085;for(const [name,scale] of [['bg',7],['note',12],['tool',5]]){root.style.setProperty('--'+name+'-x',(x*scale).toFixed(2)+'px');root.style.setProperty('--'+name+'-y',(y*scale).toFixed(2)+'px');}if(Math.abs(tx-x)+Math.abs(ty-y)>.002)frame=requestAnimationFrame(animate);else frame=0;}
+function target(a,b){tx=a;ty=b;if(!frame)frame=requestAnimationFrame(animate);}
+window.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||reduced.matches)return;target(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1);},{passive:true});
+document.documentElement.addEventListener('pointerleave',()=>target(0,0));window.addEventListener('blur',()=>target(0,0));
+const greetings=[['早上好，今天也要开心改模哦！','Good morning! Happy avatar editing!','おはよう！今日も楽しく改変しようね！'],['中午好，记得好好吃饭哦！','Good afternoon! Remember to eat well!','こんにちは！ごはんも忘れずにね！'],['下午好，今天的改模顺利吗？','Good afternoon! How is your avatar coming along?','こんにちは！改変は順調かな？'],['晚上好，今天也辛苦啦！','Good evening! Great work today!','こんばんは！今日もお疲れさま！'],['夜深啦，记得早点休息哦！','It’s late! Remember to get some rest.','夜更かししすぎないでね！']];
+function greeting(){const h=new Date().getHours(),i=h>=5&&h<11?0:h>=11&&h<14?1:h>=14&&h<18?2:h>=18&&h<23?3:4,l=root.lang==='ja'?2:root.lang==='en'?1:0;document.getElementById('bj-greeting').textContent=greetings[i][l];}
+greeting();new MutationObserver(greeting).observe(root,{attributes:true,attributeFilter:['lang']});setInterval(greeting,60000);
+const layer=document.createElement('div');layer.id='bj-season';layer.setAttribute('aria-hidden','true');document.body.prepend(layer);
+let season=-1;
+const art=['<svg viewBox="0 0 24 24"><path fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3"/></svg>','<svg viewBox="0 0 24 24"><path fill="#ffc3db" d="M12 21C3 16 3 8 9 3l3 3 3-3c6 5 6 13-3 18Z"/></svg>','','<svg viewBox="0 0 24 24"><path fill="#efad75" d="M12 1l3 6 4-2-1 6 5 1-6 5 1 3-5-1-1 4-1-4-5 1 1-3-6-5 5-1-1-6 4 2Z"/></svg>'];
+function seasonal(){const m=new Date().getMonth(),s=m===11||m<2?0:m<5?1:m<8?2:3;if(s===season)return;season=s;layer.replaceChildren();const count=innerWidth<670?5:10;for(let i=0;i<count;i++){const p=document.createElement('div');p.className='bj-season-item'+(s===2?' bubble':'');p.innerHTML=art[s];const size=7+Math.random()*9,dur=15+Math.random()*13;for(const [k,v] of Object.entries({sx:(i+.2+Math.random()*.6)/count*100+'%',sz:size+'px',op:.32+Math.random()*.28,dur:dur+'s',delay:-Math.random()*dur+'s',drift:(Math.random()-.5)*55+'px'}))p.style.setProperty('--'+k,v);layer.appendChild(p);}}
+seasonal();setInterval(seasonal,60000);
 })();
 </script></body></html>
