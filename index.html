@@ -139,6 +139,7 @@ body:before{inset:-65px;transform:translate3d(var(--bg-x,0px),var(--bg-y,0px),0)
 .bj-season-item{top:-32px!important;animation:drifting var(--time) linear infinite!important;animation-delay:var(--start)!important;will-change:transform}
 #bj-season.s2 svg{animation-direction:reverse!important}
 @media(max-width:670px){#bj-greeting{font-size:11px;padding:4px 8px}}
+#history summary .release-date{float:right;font-size:12px;font-weight:400;color:#647599;margin-left:12px;white-space:nowrap}#history summary:after{content:"";display:block;clear:both}
 </style><link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&amp;display=swap">
 </head>
 <body>
@@ -160,8 +161,8 @@ body:before{inset:-65px;transform:translate3d(var(--bg-x,0px),var(--bg-y,0px),0)
 <li>在 Manage Project 里搜索「北酱工作台」并安装。回到 Unity，打开「北酱工具 → 改模工作台」。</li></ol>
 <div class="address"><input aria-label="VCC 仓库地址" id="url" readonly value="https://raw.githubusercontent.com/beijiangx/BeiJiangWorkbench/main/index.json"><button class="copy" data-copy>复制地址</button></div>
 <p class="note">旧版迁移前请备份工程，记录密码锁配置。Assets/BeiJiangTools 和 VCC 版不能同时保留，首次迁移可能需要重新挂载组件。手动安装请将 ZIP 解压至 Packages/com.beijiangx.workbench/。</p></section>
-<section id="history" hidden><h2>更新记录</h2><details open><summary>v1.22.0　新增表情管理器</summary><p>新增表情配置管理、BlendShape 编辑、独立口型选择与捏脸窗口、表情图标拍摄及 MA 菜单生成。</p></details><details><summary>v1.21.1　图标修复</summary><p>修复部分工具图标显示异常。</p></details>
-<details><summary>v1.21.0　菜单安装与锁定水印</summary><p>通过 MA Menu Installer 选择密码锁入口。增加解锁前显示的水印列表，支持与解锁物品反向切换。首次提供 VCC 安装包。</p></details>
+<section id="history" hidden><h2>更新记录</h2><details open><summary><span>v1.22.0　新增表情管理器</span><time class="release-date" datetime="2026-12-31">2026-12-31</time></summary><p>新增表情配置管理、BlendShape 编辑、独立口型选择与捏脸窗口、表情图标拍摄及 MA 菜单生成。</p></details><details><summary><span>v1.21.1　图标修复</span><time class="release-date" datetime="2026-12-31">2026-12-31</time></summary><p>修复部分工具图标显示异常。</p></details>
+<details><summary><span>v1.21.0　菜单安装与锁定水印</span><time class="release-date" datetime="2026-12-31">2026-12-31</time></summary><p>通过 MA Menu Installer 选择密码锁入口。增加解锁前显示的水印列表，支持与解锁物品反向切换。首次提供 VCC 安装包。</p></details>
 <details><summary>v1.20　已有菜单复用</summary><p>分开设置菜单目录和入口名，减少重复创建目录。新版可直接使用 MA Menu Installer 选位置。</p></details>
 <details><summary>v1.19　数字菜单图标</summary><p>为嵌套菜单的每个数字添加透明圆圈图标。</p></details>
 <details><summary>v1.18　构建诊断</summary><p>支持临时副本检查密码路径、解锁开关与参数。</p></details>
