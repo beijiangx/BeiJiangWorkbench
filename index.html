@@ -7,8 +7,8 @@
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--ink:#273969;--blue:#3867bd}
-body{margin:0;font:16px/1.7 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--ink);background:#568bd4}
-body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-2;background:linear-gradient(#15429112,transparent 34%,#223a7877),url("https://beiqwq.crd.co/assets/images/bg.jpg?v=35422cf4") center 26% / cover no-repeat}
+body{margin:0;font:16px/1.7 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--ink);background:#102a61}
+body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-2;background:linear-gradient(#15429112,transparent 34%,#223a7877),url("./starry-pair.webp") center 34% / cover no-repeat}
 body:after{z-index:-1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 450 350'%3E%3Cpath fill='%23fff6ac' d='M45 54l2 10 10 2-10 2-2 11-2-11-10-2 10-2zm310 164 2 6 6 2-6 1-2 7-2-7-6-1 6-2z'/%3E%3Cg fill='white'%3E%3Ccircle cx='115' cy='154' r='2'/%3E%3Ccircle cx='296' cy='15' r='1.5'/%3E%3Ccircle cx='193' cy='314' r='3'/%3E%3C/g%3E%3C/svg%3E") repeat;background-size:450px 350px;animation:glint 5s ease-in-out infinite alternate}
 @keyframes glint{to{opacity:.38;background-position:5px 10px}}
 a,button{color:inherit;font:inherit;cursor:pointer;text-decoration:none}button{border:0;background:none;padding:0}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #fc9868;outline-offset:4px}
@@ -51,8 +51,8 @@ input{min-width:0;flex:1;border:1px solid #adc1db;background:white;padding:8px;b
 #versions a{display:block;margin:4px 0}
 #status{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#263963;color:white;padding:10px 17px;border-radius:14px;width:max-content;max-width:90%;font-size:14px;z-index:4}#status:empty{display:none}
 @media(max-width:670px){
-body:before{background-size:100% 100%,auto max(95svh,80vw);background-position:center,center top}
-main{padding:clamp(185px,32svh,340px) 15px 20px;justify-content:center}
+body:before{background-size:100% 100%,auto max(105vw,min(155vw,100svh));background-position:center,39% top;mask-image:linear-gradient(black 0 min(122vw,86svh),transparent min(155vw,100svh))}
+main{padding:max(192px,min(68vw,44svh)) 15px 20px;justify-content:center}
 header{padding:12px 14px}header a{font-size:12px;padding:5px 12px}
 .book{border-radius:29px;max-width:455px}.face{width:75px}
 #home{display:block;padding:32px 7% 18px}.cover:after{display:none}.logo{width:158px}h1{font-size:26px;margin-top:5px}
