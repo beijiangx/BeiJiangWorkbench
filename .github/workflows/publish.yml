@@ -1,0 +1,24 @@
+name: Publish VCC package
+on:
+  push:
+    branches: [main]
+    paths: ['Package/package.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: vpm-publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 build.py
+      - run: |
+          git add Package dist index.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish VPM package"
+          git push origin HEAD:main

@@ -1,0 +1,42 @@
+{
+  "name": "BeiJiangTools.MA.Editor",
+  "rootNamespace": "",
+  "references": [
+    "BeiJiangTools.Editor",
+    "nadena.dev.modular-avatar.core",
+    "nadena.dev.ndmf.runtime",
+    "BeiJiangTools.Lock",
+    "nadena.dev.ndmf"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BEIJIANG_VRC_AVATARS",
+    "BEIJIANG_MODULAR_AVATAR",
+    "BEIJIANG_NDMF"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.vrchat.avatars",
+      "expression": "",
+      "define": "BEIJIANG_VRC_AVATARS"
+    },
+    {
+      "name": "nadena.dev.modular-avatar",
+      "expression": "",
+      "define": "BEIJIANG_MODULAR_AVATAR"
+    },
+    {
+      "name": "nadena.dev.ndmf",
+      "expression": "",
+      "define": "BEIJIANG_NDMF"
+    }
+  ],
+  "noEngineReferences": false
+}
