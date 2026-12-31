@@ -244,7 +244,7 @@ document.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')move(e);}
  let frame=0,x=0,y=0,u=0,v=0;
  function draw(){
    x+=(u-x)*.19;y+=(v-y)*.19;
-   for(const [key,depth] of [['bg',-48],['note',26],['tool',13]]){
+   for(const [key,depth] of [['bg',-24],['note',13],['tool',6.5]]){
      const d=depth*Math.min(1,innerWidth/900);
      root.style.setProperty('--'+key+'-x',x*d+'px');
      root.style.setProperty('--'+key+'-y',y*d+'px');
