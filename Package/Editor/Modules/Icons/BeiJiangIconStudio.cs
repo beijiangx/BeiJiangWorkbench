@@ -41,7 +41,7 @@ public sealed class BJIconStudioModule : BeiJiangToolModule
     [SerializeField] private int index;
     [SerializeField] private bool transparent=true, includeHidden, overwrite=true;
     [SerializeField] private Color iconBackground=new Color(.82f,.86f,.97f,1f);
-    private const string IconFolder="Assets/BeiJiangMenuIcons";
+    private const string IconFolder=global::BeiJiangTools.Workbench.BJOutputPaths.Icons;
     private const string GeneratedTag="BeiJiang.Studio.v1";
     [NonSerialized] private Texture2D shot;
     [NonSerialized] private bool refresh=true;
@@ -326,8 +326,7 @@ public sealed class BJIconStudioModule : BeiJiangToolModule
 
     private static void EnsureIconFolder(string folder)
     {
-        if (!AssetDatabase.IsValidFolder(IconFolder))
-            AssetDatabase.CreateFolder("Assets","BeiJiangMenuIcons");
+        global::BeiJiangTools.Workbench.BJOutputPaths.EnsureFolder(IconFolder);
         if (!AssetDatabase.IsValidFolder(folder))
             AssetDatabase.CreateFolder(IconFolder,Path.GetFileName(folder));
         if (!AssetDatabase.IsValidFolder(folder)) throw new IOException("无法创建目录 "+folder);

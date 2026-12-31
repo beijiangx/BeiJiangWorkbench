@@ -25,7 +25,7 @@ public sealed class BeiJiangAutoSaveModule : BeiJiangToolModule
     // 存储每个场景的层级变化哈希值
     private static Dictionary<string, string> sceneHierarchyHashes = new Dictionary<string, string>();
 
-    private static string backupFolder => "Assets/工程备份文件夹";
+    private static string backupFolder => global::BeiJiangTools.Workbench.BJOutputPaths.SceneBackups;
     private static string recycleBinFolder => Path.Combine(backupFolder, "RecycleBin");
 
     private Vector2 scrollPos;

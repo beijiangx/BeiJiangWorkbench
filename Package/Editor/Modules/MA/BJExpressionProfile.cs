@@ -116,7 +116,7 @@ namespace BeiJiangTools.Expressions
         [SerializeField] private bool changedOnly;
         [SerializeField] private bool showShapes;
         [SerializeField] private Vector2 shapeScroll;
-        private const string Output = "Assets/BeiJiangTools/Expressions";
+        private const string Output = global::BeiJiangTools.Workbench.BJOutputPaths.Expressions;
         [SerializeField] private bool showLens = false;
         [NonSerialized] private Texture2D preview;
         [NonSerialized] private bool pendingPreview = true;

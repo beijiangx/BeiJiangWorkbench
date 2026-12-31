@@ -155,7 +155,8 @@ public sealed class BJLockModule : BeiJiangToolModule
             }
         }
         if(a)Apply(objects,0); if(b)Apply(shapes,1); if(c)Apply(materials,2);
-        string folder=AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets","BJLock_"+Guid.NewGuid().ToString("N").Substring(0,10)));
+        global::BeiJiangTools.Workbench.BJOutputPaths.EnsureFolder(global::BeiJiangTools.Workbench.BJOutputPaths.Locks);
+        string folder=AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder(global::BeiJiangTools.Workbench.BJOutputPaths.Locks,"BJLock_"+Guid.NewGuid().ToString("N").Substring(0,10)));
         Check(!string.IsNullOrEmpty(folder),"资产目录创建失败。");
         Undo.IncrementCurrentGroup();
         int group=Undo.GetCurrentGroup();

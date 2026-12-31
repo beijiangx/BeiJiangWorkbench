@@ -7,6 +7,27 @@ using UnityEngine;
 
 namespace BeiJiangTools.Workbench
 {
+    internal static class BJOutputPaths
+    {
+        internal const string Root = "Assets/BeiJiangTools";
+        internal const string Icons = Root + "/Icons";
+        internal const string Expressions = Root + "/Expressions";
+        internal const string SceneBackups = Root + "/SceneBackups";
+        internal const string Locks = Root + "/Locks";
+
+        internal static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            int split = path.LastIndexOf('/');
+            if (split < 1) throw new System.IO.IOException("无法访问目录 " + path);
+            string parent = path.Substring(0, split);
+            EnsureFolder(parent);
+            if (string.IsNullOrEmpty(AssetDatabase.CreateFolder(parent, path.Substring(split + 1))) ||
+                !AssetDatabase.IsValidFolder(path))
+                throw new System.IO.IOException("无法创建目录 " + path);
+        }
+    }
+
     // New tools only need a public serializable module and this metadata attribute.
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class BeiJiangToolAttribute : Attribute

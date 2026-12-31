@@ -103,7 +103,7 @@ public partial class MAMutualSwitchModule
             GUILayout.FlexibleSpace();
         }
     }
-    private const string IconFolder = "Assets/BeiJiangMenuIcons";
+    private const string IconFolder = global::BeiJiangTools.Workbench.BJOutputPaths.Icons;
 
     private void DrawIconTools()
     {
@@ -168,8 +168,7 @@ public partial class MAMutualSwitchModule
 
     private static void EnsureIconFolder(string folder)
     {
-        if (!AssetDatabase.IsValidFolder(IconFolder))
-            AssetDatabase.CreateFolder("Assets","BeiJiangMenuIcons");
+        global::BeiJiangTools.Workbench.BJOutputPaths.EnsureFolder(IconFolder);
         if (!AssetDatabase.IsValidFolder(folder))
             AssetDatabase.CreateFolder(IconFolder,Path.GetFileName(folder));
         if (!AssetDatabase.IsValidFolder(folder)) throw new IOException("无法创建目录 "+folder);
