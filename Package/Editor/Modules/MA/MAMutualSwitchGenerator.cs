@@ -193,7 +193,7 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
         if (groups.Length != 1) { error = "需要唯一的生成器菜单父级。"; return false; }
         var group = groups[0];
         items = group.GetComponentsInChildren<ModularAvatarMenuItem>(true).Where(m => m.transform.parent == group.transform).ToArray();
-        if (items.Length == 0 || items.Length != group.transform.childCount) { error = "菜单结构不完整。"; return false; }
+        if (items.Length == 0 || items.Length + group.GetComponentsInChildren<ModularAvatarMenuInstallTarget>(true).Count(t=>t.transform.parent==group.transform && t.installer && t.installer.transform.IsChildOf(editRoot.transform)) != group.transform.childCount) { error = "菜单结构不完整。"; return false; }
         var found = new List<GameObject>();
         string parameter = items[0].Control?.parameter?.name;
         foreach (var item in items)
@@ -250,7 +250,7 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
                     var name = EditorGUILayout.DelayedTextField(item.Control.name);
                     if (name != item.Control.name) { Undo.RecordObject(item, "修改菜单名称"); item.Control.name = name; EditorUtility.SetDirty(item); PrefabUtility.RecordPrefabInstancePropertyModifications(item); }
                     if (GUILayout.Button(slot.name + " (" + slot.transform.childCount + ")", GUILayout.Width(125))) { Selection.activeGameObject = slot; EditorGUIUtility.PingObject(slot); }
-                    using (new EditorGUI.DisabledScope(items.Length <= 1 || item.transform.childCount != 0 || item.GetComponents<Component>().Length != 3))
+                    using (new EditorGUI.DisabledScope(items.Length <= 1 || slot.transform.Find("__BJ_配件子菜单") || item.transform.childCount != 0 || item.GetComponents<Component>().Length != 3))
                         if (GUILayout.Button("删除", GUILayout.Width(48)))
                         {
                             if (EditorUtility.DisplayDialog("删除开关", "保留目标槽位及物品，但它将不再受互斥开关控制。继续？", "删除", "取消"))
@@ -277,12 +277,12 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
         accessorySlot = slots[index];
         var selected = Selection.gameObjects.Where(g => g && g != accessorySlot &&
             g.transform.IsChildOf(accessorySlot.transform) && !EditorUtility.IsPersistent(g)).Distinct().ToArray();
-        selected = selected.Where(g => !selected.Any(p => p != g && g.transform.IsChildOf(p.transform))).ToArray();
-        var container = editRoot.transform.Find("__BJ_AccessoryMenus");
+        selected = selected.Where(g => !selected.Any(p => p != g && g.transform.IsChildOf(p.transform)) && !g.GetComponentInParent<ModularAvatarMenuItem>(true) && !g.GetComponentInChildren<ModularAvatarMenuItem>(true)).ToArray();
+        var container = accessorySlot.transform;
         var group = container ? container.GetComponentsInChildren<ModularAvatarMenuItem>(true)
             .FirstOrDefault(m => m.transform.parent == container && m.Control != null &&
                 m.Control.type == VRCExpressionsMenu.Control.ControlType.SubMenu &&
-                m.name == accessorySlot.name) : null;
+                m.name == "__BJ_配件子菜单" && m.GetComponent<ModularAvatarMenuInstaller>()) : null;
         var existing = group ? group.GetComponentsInChildren<ModularAvatarMenuItem>(true)
             .Where(m => m.transform.parent == group.transform && m.Control != null).ToArray() : Array.Empty<ModularAvatarMenuItem>();
         foreach (var m in existing)
@@ -295,7 +295,7 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
                 if (GUILayout.Button("定位",GUILayout.Width(48))) { Selection.activeGameObject=m.gameObject; EditorGUIUtility.PingObject(m); }
             }
         }
-        EditorGUILayout.HelpBox("在层级中选择所属服装内部的部件。子菜单独立安装，不改变原互斥菜单；请注意 VRChat 每级菜单最多 8 项。",MessageType.Info);
+        EditorGUILayout.HelpBox("在层级中选择所属服装内部的部件。子菜单安装在所属服装开关之后；请注意 VRChat 每级菜单最多 8 项。",MessageType.Info);
         accessoryGroupSelection = EditorGUILayout.ToggleLeft("将选中部件合并为一个开关",accessoryGroupSelection);
         accessoryAutoIcon = EditorGUILayout.ToggleLeft("自动拍摄新开关图标",accessoryAutoIcon);
         EditorGUILayout.LabelField("已选部件",selected.Length.ToString());
@@ -321,16 +321,17 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
         }
         try
         {
-            if (!container) container=NewChild("__BJ_AccessoryMenus",editRoot.transform).transform;
+            container=slot.transform;
             if (!group)
             {
-                var go=NewChild(slot.name,container);
+                var go=NewChild("__BJ_配件子菜单",container);
                 group=Undo.AddComponent<ModularAvatarMenuItem>(go);
                 group.Control=new VRCExpressionsMenu.Control { name=source.Control.name+" 配件",type=VRCExpressionsMenu.Control.ControlType.SubMenu };
                 group.MenuSource=SubmenuSource.Children;
                 var installer=Undo.AddComponent<ModularAvatarMenuInstaller>(go);
-                var original=source.transform.parent.GetComponent<ModularAvatarMenuInstaller>();
-                if(original) EditorUtility.CopySerialized(original,installer);
+                var targetGo=NewChild(source.name+" 配件菜单安装位置",source.transform.parent);
+                targetGo.transform.SetSiblingIndex(source.transform.GetSiblingIndex()+1);
+                Undo.AddComponent<ModularAvatarMenuInstallTarget>(targetGo).installer=installer;
             }
             var batches=accessoryGroupSelection ? new[]{selected} : selected.Select(g=>new[]{g}).ToArray();
             foreach(var batch in batches)
@@ -342,7 +343,11 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
                 item.automaticValue=true; item.isSaved=source.isSaved; item.isSynced=source.isSynced;
                 item.isDefault=batch.All(g=>g.activeSelf);
                 var toggle=Undo.AddComponent<ModularAvatarObjectToggle>(go);
-                toggle.Objects=batch.Select(g=>new ToggledObject { Object=new AvatarObjectReference(g),Active=true }).ToList();
+                toggle.Objects=batch.Select(g=>new ToggledObject { Object=new AvatarObjectReference(g),Active=false }).ToList();
+                var serializedToggle=new SerializedObject(toggle);
+                var inverse=serializedToggle.FindProperty("InvertCondition") ?? serializedToggle.FindProperty("invertCondition");
+                if(inverse==null) throw new InvalidOperationException("当前 MA 版本未找到反转条件字段");
+                inverse.boolValue=true; serializedToggle.ApplyModifiedProperties();
                 created.Add(item);
             }
             Undo.CollapseUndoOperations(undo);
