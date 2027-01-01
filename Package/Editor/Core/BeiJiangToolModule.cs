@@ -7,15 +7,15 @@ using UnityEngine;
 
 namespace BeiJiangTools.Workbench
 {
-    internal static class BJOutputPaths
+    public static class BJOutputPaths
     {
-        internal const string Root = "Assets/BeiJiangTools";
-        internal const string Icons = Root + "/Icons";
-        internal const string Expressions = Root + "/Expressions";
-        internal const string SceneBackups = Root + "/SceneBackups";
-        internal const string Locks = Root + "/Locks";
+        public const string Root = "Assets/BeiJiangTools";
+        public const string Icons = Root + "/Icons";
+        public const string Expressions = Root + "/Expressions";
+        public const string SceneBackups = Root + "/SceneBackups";
+        public const string Locks = Root + "/Locks";
 
-        internal static void EnsureFolder(string path)
+        public static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             int split = path.LastIndexOf('/');
