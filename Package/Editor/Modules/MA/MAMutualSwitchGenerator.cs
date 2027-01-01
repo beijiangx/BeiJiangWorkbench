@@ -283,12 +283,36 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
             }
             for (int n = 0; n < count; n++)
             {
-                int id = 0;
-                while (editRoot.transform.Find("Slot" + id) || parent.Find("开关" + id)) id++;
-                var slot = new GameObject("Slot" + id); Undo.RegisterCreatedObjectUndo(slot, "新增目标");
+                string NextName(string previous, IEnumerable<string> names, string fallback)
+                {
+                    var match = System.Text.RegularExpressions.Regex.Match(previous ?? "", @"^(.*?)([0-9]+)$");
+                    string prefix = match.Success ? match.Groups[1].Value : (string.IsNullOrEmpty(previous) ? fallback : previous);
+                    int max = -1;
+                    foreach (var name in names)
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(name ?? "", @"^(.*?)([0-9]+)$");
+                        if (m.Success && m.Groups[1].Value == prefix && int.TryParse(m.Groups[2].Value, out int value))
+                            max = Math.Max(max, value);
+                    }
+                    return prefix + (max + 1);
+                }
+                string slotName = NextName(targets.Last().name, targets.Select(t => t.name), "Slot");
+                string menuName = NextName(menu.Last().Control.name, menu.Select(m => m.Control.name), "开关");
+                // Removed slots are retained for safety. Move their name aside, never reuse their contents silently.
+                foreach (Transform child in editRoot.transform)
+                {
+                    if (child.name != slotName || targets.Contains(child.gameObject)) continue;
+                    Undo.RecordObject(child.gameObject, "保留旧目标槽位");
+                    string archived = slotName + "（已移除）";
+                    int suffix = 1;
+                    while (editRoot.transform.Find(archived)) archived = slotName + "（已移除" + suffix++ + "）";
+                    child.gameObject.name = archived;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(child.gameObject);
+                }
+                var slot = new GameObject(slotName); Undo.RegisterCreatedObjectUndo(slot, "新增目标");
                 Undo.SetTransformParent(slot.transform, editRoot.transform, "新增目标");
                 slot.transform.localPosition = Vector3.zero; slot.transform.localRotation = Quaternion.identity; slot.transform.localScale = Vector3.one;
-                var go = new GameObject("开关" + id); Undo.RegisterCreatedObjectUndo(go, "新增菜单");
+                var go = new GameObject(menuName); Undo.RegisterCreatedObjectUndo(go, "新增菜单");
                 Undo.SetTransformParent(go.transform, parent, "新增菜单");
                 var item = Undo.AddComponent<ModularAvatarMenuItem>(go);
                 item.Control = new VRCExpressionsMenu.Control { name = go.name, type = VRCExpressionsMenu.Control.ControlType.Toggle,
