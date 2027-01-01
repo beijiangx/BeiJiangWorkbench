@@ -16,6 +16,86 @@ namespace BeiJiangTools.Expressions
 {
     internal static class BJMmdUI
     {
+        private static Texture2D previewIcon;
+        private static Color previewColor;
+        static BJMmdUI()
+        {
+            AssemblyReloadEvents.beforeAssemblyReload += ReleaseIcon;
+            EditorApplication.quitting += ReleaseIcon;
+        }
+        private static void ReleaseIcon()
+        {
+            if (previewIcon) Object.DestroyImmediate(previewIcon);
+            previewIcon = null;
+        }
+        internal static Texture2D MakeIcon(Color color)
+        {
+            const int size = 256;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.name = "BJ MMD Dance Icon";
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            var lines = new Vector4[] {
+                new Vector4(111,163,94,119), new Vector4(94,119,125,89),
+                new Vector4(125,89,169,91), new Vector4(169,91,185,48),
+                new Vector4(94,119,67,79), new Vector4(67,79,44,47),
+                new Vector4(107,153,65,143), new Vector4(65,143,39,175),
+                new Vector4(107,153,151,175), new Vector4(151,175,166,204),
+                new Vector4(207,133,207,190), new Vector4(207,190,235,180),
+                new Vector4(207,178,235,168)
+            };
+            float Segment(Vector2 p, Vector4 l)
+            {
+                var a = new Vector2(l.x,l.y); var b = new Vector2(l.z,l.w);
+                var v = b-a;
+                return Vector2.Distance(p,a+v*Mathf.Clamp01(Vector2.Dot(p-a,v)/v.sqrMagnitude));
+            }
+            var pixels = new Color32[size*size];
+            for (int y=0;y<size;y++) for (int x=0;x<size;x++)
+            {
+                var p = new Vector2(x+.5f,y+.5f);
+                float d = Mathf.Abs(Vector2.Distance(p,new Vector2(120,192))-18);
+                foreach(var l in lines) d = Mathf.Min(d,Segment(p,l));
+                d = Mathf.Min(d, Mathf.Abs(Vector2.Distance(p,new Vector2(196,131))-11));
+                var pixel = color;
+                pixel.a *= Mathf.Clamp01(5.5f-d);
+                pixels[y*size+x] = pixel;
+            }
+            tex.SetPixels32(pixels); tex.Apply(false,false);
+            return tex;
+        }
+        private static void DrawIconSettings(SerializedObject so)
+        {
+            var custom = so.FindProperty("useCustomIcon");
+            var color = so.FindProperty("iconColor");
+            var image = so.FindProperty("customIcon");
+            custom.boolValue = EditorGUILayout.Popup("菜单图标",custom.boolValue ? 1 : 0,new[]{"默认线条图标","自定义图片"}) == 1;
+            Texture2D display;
+            if (custom.boolValue)
+            {
+                EditorGUILayout.PropertyField(image,new GUIContent("本地图片"));
+                display = image.objectReferenceValue as Texture2D;
+            }
+            else
+            {
+                EditorGUILayout.PropertyField(color,new GUIContent("图标颜色"));
+                if (!previewIcon || previewColor != color.colorValue)
+                {
+                    ReleaseIcon(); previewColor = color.colorValue;
+                    previewIcon = MakeIcon(previewColor);
+                    previewIcon.hideFlags = HideFlags.HideAndDontSave;
+                }
+                display = previewIcon;
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.FlexibleSpace();
+                var rect = GUILayoutUtility.GetRect(80,80,GUILayout.Width(80),GUILayout.Height(80));
+                if (display) EditorGUI.DrawTextureTransparent(rect,display,ScaleMode.ScaleToFit);
+                else GUI.Box(rect,"无图标");
+                GUILayout.FlexibleSpace();
+            }
+        }
         internal static AnimatorController FX(GameObject avatar)
         {
             var d = avatar.GetComponent<VRCAvatarDescriptor>();
@@ -99,6 +179,7 @@ namespace BeiJiangTools.Expressions
             so.Update();
             foreach (var pair in new[] { ("menuName","菜单名称"), ("parameter","参数名称"), ("saved","保存状态"), ("synced","参数同步"), ("autoExpressions","自动屏蔽生成的菜单表情层"), ("face","脸部网格") })
                 EditorGUILayout.PropertyField(so.FindProperty(pair.Item1), new GUIContent(pair.Item2));
+            DrawIconSettings(so);
             so.ApplyModifiedProperties();
             var rows = Rows(avatar, tool.face);
             if (BJFaceUI.ActionButton("自动勾选表情相关层", 1))
@@ -168,6 +249,13 @@ namespace BeiJiangTools.Expressions
                 menu.label = tool.menuName;
                 menu.Control = new VRCExpressionsMenu.Control { name = tool.menuName, type = VRCExpressionsMenu.Control.ControlType.Toggle,
                     parameter = new VRCExpressionsMenu.Control.Parameter { name = p }, value = 1 };
+                if (tool.useCustomIcon) menu.Control.icon = tool.customIcon;
+                else
+                {
+                    var icon = BJMmdUI.MakeIcon(tool.iconColor);
+                    ctx.AssetSaver.SaveAsset(icon);
+                    menu.Control.icon = icon;
+                }
                 menu.automaticValue = false; menu.isSaved = tool.saved; menu.isSynced = tool.synced;
                 var parameters = tool.gameObject.AddComponent<ModularAvatarParameters>();
                 parameters.parameters.Add(new ParameterConfig { nameOrPrefix = p, syncType = ParameterSyncType.Bool, defaultValue = 0,
