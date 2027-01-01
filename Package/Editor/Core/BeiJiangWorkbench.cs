@@ -367,6 +367,7 @@ namespace BeiJiangTools.Workbench
         private async void CheckUpdate(bool manual)
         {
             if (checkingUpdate) return;
+            bool install = false;
             checkingUpdate = true;
             lastUpdateCheck = EditorApplication.timeSinceStartup;
             try
@@ -408,11 +409,15 @@ namespace BeiJiangTools.Workbench
                 if (manual)
                 {
                     if (!Version.TryParse(InstalledVersion, out var current)) throw new Exception("无法识别已安装版本");
-                    EditorUtility.DisplayDialog("检查更新", "当前版本：" + current + "\n服务器版本：" + best + "\n来源：" + source + (best > current ? "\n发现新版本，请点击更新按钮安装。" : "\n当前已是最新版本。"), "确定");
+                    if (best > current)
+                        install = EditorUtility.DisplayDialog("发现新版本", "当前版本：" + current + "\n最新版本：" + best + "\n是否立即更新？", "是", "否");
+                    else
+                        EditorUtility.DisplayDialog("检查更新", "当前版本：" + current + "\n已是最新版本。", "确定");
                 }
             }
             catch (Exception ex) { if (manual) EditorUtility.DisplayDialog("检查更新失败", ex.Message, "确定"); }
             finally { checkingUpdate = false; Repaint(); }
+            if (install) InstallUpdate();
         }
         [Serializable] private class UpdateApiResponse { public string content; }
         private static async System.Threading.Tasks.Task<string> DownloadUpdateText(string url)
@@ -433,9 +438,9 @@ namespace BeiJiangTools.Workbench
         private static string EmbeddedPackage => System.IO.Path.GetFullPath("Packages/" + UpdateId);
         private async void InstallUpdate()
         {
-            if (checkingUpdate || !HasUpdate || EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
+            if (checkingUpdate || !HasUpdate) return;
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) { EditorUtility.DisplayDialog("暂时无法更新", "请退出播放模式并等待编译完成后重试。", "确定"); return; }
             string version = latestVersion, hash = updateHash;
-            if (!EditorUtility.DisplayDialog("更新北酱工作台", "更新至 " + version + "？将备份旧版本并触发 Unity 重新编译。", "更新", "取消")) return;
             checkingUpdate = true;
             string stage = System.IO.Path.Combine(UpdateBackupRoot, "stage-" + Guid.NewGuid().ToString("N"));
             try
@@ -498,6 +503,7 @@ namespace BeiJiangTools.Workbench
                 {
                     System.IO.Directory.Move(stage, EmbeddedPackage);
                     System.IO.File.WriteAllText(vpm, next);
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(UpdateBackupRoot, "pending-cleanup.json"), JsonUtility.ToJson(new UpdateCleanup { version = version, folder = System.IO.Path.GetFileName(backup) }));
                 }
                 catch
                 {
@@ -511,15 +517,35 @@ namespace BeiJiangTools.Workbench
             UnityEditor.PackageManager.Client.Resolve();
             AssetDatabase.Refresh();
         }
-        private void UpdateMenu()
+        [InitializeOnLoadMethod]
+        private static void ScheduleUpdateCleanup()
         {
-            var menu = new GenericMenu();
-            menu.AddItem(new GUIContent("检查更新"), false, () => CheckUpdate(true));
-            if (HasUpdate) menu.AddItem(new GUIContent("安装 " + latestVersion), false, InstallUpdate);
-            else menu.AddDisabledItem(new GUIContent("暂无可安装更新"));
-            menu.AddItem(new GUIContent("打开版本备份目录"), false, () => { System.IO.Directory.CreateDirectory(UpdateBackupRoot); EditorUtility.RevealInFinder(UpdateBackupRoot); });
-            menu.ShowAsContext();
+            EditorApplication.delayCall += CheckUpdateCleanup;
         }
+        private static void CheckUpdateCleanup()
+        {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            { EditorApplication.delayCall += CheckUpdateCleanup; return; }
+            string marker = System.IO.Path.Combine(UpdateBackupRoot, "pending-cleanup.json");
+            if (!System.IO.File.Exists(marker)) return;
+            try
+            {
+                var pending = JsonUtility.FromJson<UpdateCleanup>(System.IO.File.ReadAllText(marker));
+                var installed = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly);
+                if (installed == null || installed.version != pending.version || HasCompilationFailure()) return;
+                string backup = System.IO.Path.GetFullPath(System.IO.Path.Combine(UpdateBackupRoot, pending.folder));
+                if (!backup.StartsWith(UpdateBackupRoot + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal) || !System.IO.Path.GetFileName(backup).StartsWith("backup-", StringComparison.Ordinal)) return;
+                if (System.IO.Directory.Exists(backup)) System.IO.Directory.Delete(backup, true);
+                System.IO.File.Delete(marker);
+            }
+            catch (Exception ex) { Debug.LogWarning("北酱工作台：更新备份暂未清理：" + ex.Message); }
+        }
+        private static bool HasCompilationFailure()
+        {
+            var property = typeof(EditorUtility).GetProperty("scriptCompilationFailed", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            return property == null || !(property.GetValue(null) is bool failed) || failed;
+        }
+        [Serializable] private class UpdateCleanup { public string version; public string folder; }
 
         private void DrawHeader(BeiJiangToolModule module)
         {
@@ -539,7 +565,7 @@ namespace BeiJiangTools.Workbench
                     HeaderLink(new Rect(header.x+140, header.y+26,66,20), "BOOTH", "访问北酱的 BOOTH 商店", "https://akbj.booth.pm", new Color(.98f,.48f,.48f));
                     GUI.Label(new Rect(header.x, header.y+45,header.width,13), "Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
                         { fixedHeight = 0, alignment = TextAnchor.UpperLeft, padding = new RectOffset(0,0,0,0), normal = { textColor = Accent } });
-                    if (GUI.Button(new Rect(header.x+210,header.y+26,100,20), checkingUpdate ? "检查中…" : HasUpdate ? "更新 " + latestVersion : "检查更新", EditorStyles.miniButton)) UpdateMenu();
+                    if (GUI.Button(new Rect(header.x+210,header.y+26,100,20), checkingUpdate ? "检查中…" : HasUpdate ? "更新 " + latestVersion : "检查更新", EditorStyles.miniButton)) CheckUpdate(true);
                     GUILayout.FlexibleSpace();
 
                 }
