@@ -371,7 +371,7 @@ namespace BeiJiangTools.Workbench
             lastUpdateCheck = EditorApplication.timeSinceStartup;
             try
             {
-                string json = await DownloadUpdateText(UpdateRoot + "index.json");
+                string json = await DownloadUpdateText(UpdateRoot + "index.json?refresh=" + DateTime.UtcNow.Ticks);
                 var matches = System.Text.RegularExpressions.Regex.Matches(json, @"""version""\s*:\s*""(\d+\.\d+\.\d+)""");
                 Version best = null;
                 string hash = null;
@@ -387,8 +387,11 @@ namespace BeiJiangTools.Workbench
                 }
                 if (best == null) throw new Exception("无法解析更新索引");
                 latestVersion = best.ToString(); updateHash = hash;
-                if (manual && (!Version.TryParse(InstalledVersion, out var current) || best <= current))
-                    ShowNotification(new GUIContent("当前已是最新版本"));
+                if (manual)
+                {
+                    if (!Version.TryParse(InstalledVersion, out var current)) throw new Exception("无法识别已安装版本");
+                    EditorUtility.DisplayDialog("检查更新", "当前版本：" + current + "\n服务器版本：" + best + (best > current ? "\n发现新版本，请点击更新按钮安装。" : "\n当前已是最新版本。"), "确定");
+                }
             }
             catch (Exception ex) { if (manual) EditorUtility.DisplayDialog("检查更新失败", ex.Message, "确定"); }
             finally { checkingUpdate = false; Repaint(); }
@@ -398,6 +401,7 @@ namespace BeiJiangTools.Workbench
             using (var request = UnityEngine.Networking.UnityWebRequest.Get(url))
             {
                 request.timeout = 30;
+                request.SetRequestHeader("Cache-Control", "no-cache");
                 var operation = request.SendWebRequest();
                 while (!operation.isDone) await System.Threading.Tasks.Task.Delay(100);
                 if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success) throw new Exception(request.error);
