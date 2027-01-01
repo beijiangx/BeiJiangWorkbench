@@ -173,7 +173,7 @@ namespace BeiJiangTools.Expressions
                 parameters.parameters.Add(new ParameterConfig { nameOrPrefix = p, syncType = ParameterSyncType.Bool, defaultValue = 0,
                     hasExplicitDefaultValue = true, saved = tool.saved, localOnly = !tool.synced, internalParameter = false });
             });
-            InPhase(BuildPhase.Transforming).AfterPlugin("nadena.dev.modular-avatar").Run("生成最终 FX 层控制", ctx =>
+            InPhase(BuildPhase.Optimizing).AfterPlugin("nadena.dev.modular-avatar").Run("生成最终 FX 层控制", ctx =>
             {
                 var avatar = ctx.AvatarRootObject;
                 var tool = Find(avatar);
@@ -191,6 +191,8 @@ namespace BeiJiangTools.Expressions
                 }
                 if (tool.autoExpressions)
                     for (int i = 0; i < layers.Length; i++) if (BJMmdUI.IsExpression(layers[i].name)) selected.Add(i);
+                Debug.Log("北酱 MMD：参数 " + tool.parameter + "，屏蔽层：" + string.Join(", ", selected.Select(i => i + ": " + layers[i].name)));
+                if (selected.Count == 0) Debug.LogWarning("北酱 MMD：没有匹配到任何表情层");
                 if (selected.Contains(0)) throw new Exception("MMD 无法屏蔽 FX 基础层（第 0 层），请取消选择");
                 if (original.parameters.Any(p => p.name == tool.parameter && p.type != AnimatorControllerParameterType.Bool))
                     throw new Exception("MMD 参数类型冲突：" + tool.parameter);
@@ -210,6 +212,39 @@ namespace BeiJiangTools.Expressions
                 normal.motion = empty; mmd.motion = empty;
                 foreach (int i in selected)
                 {
+                    var targetLayer = fx.layers[i];
+                    if (targetLayer.syncedLayerIndex >= 0 || !targetLayer.stateMachine)
+                        throw new Exception("MMD 暂不支持同步动画层：" + targetLayer.name);
+                    var root = Object.Instantiate(targetLayer.stateMachine);
+                    ctx.AssetSaver.SaveAsset(root);
+                    var previous = root.defaultState;
+                    if (!previous) throw new Exception("MMD 动画层缺少默认状态：" + targetLayer.name);
+                    var muted = root.AddState("BJ MMD 暂停");
+                    ctx.AssetSaver.SaveAsset(muted);
+                    muted.motion = empty;
+                    muted.writeDefaultValues = false;
+                    var existing = root.anyStateTransitions;
+                    var guarded = new List<AnimatorStateTransition>();
+                    foreach (var oldTransition in existing)
+                    {
+                        var copy = Object.Instantiate(oldTransition);
+                        ctx.AssetSaver.SaveAsset(copy);
+                        copy.AddCondition(AnimatorConditionMode.IfNot, 0, tool.parameter);
+                        guarded.Add(copy);
+                    }
+                    root.anyStateTransitions = guarded.ToArray();
+                    var pause = root.AddAnyStateTransition(muted);
+                    pause.hasExitTime = false; pause.duration = 0; pause.canTransitionToSelf = false;
+                    pause.AddCondition(AnimatorConditionMode.If, 0, tool.parameter);
+                    ctx.AssetSaver.SaveAsset(pause);
+                    var resume = muted.AddTransition(previous);
+                    resume.hasExitTime = false; resume.duration = 0;
+                    resume.AddCondition(AnimatorConditionMode.IfNot, 0, tool.parameter);
+                    ctx.AssetSaver.SaveAsset(resume);
+                    targetLayer.stateMachine = root;
+                    var updated = fx.layers;
+                    updated[i] = targetLayer;
+                    fx.layers = updated;
                     var off = mmd.AddStateMachineBehaviour<VRCAnimatorLayerControl>();
                     off.playable = VRCAnimatorLayerControl.BlendableLayer.FX;
                     off.layer = i; off.goalWeight = 0; off.blendDuration = 0;
