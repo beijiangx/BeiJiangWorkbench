@@ -251,7 +251,7 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
                     var name = EditorGUILayout.DelayedTextField(currentName);
                     if (name != currentName) { Undo.RecordObject(item, "修改菜单名称"); item.Control.name = name; item.label = name; EditorUtility.SetDirty(item); PrefabUtility.RecordPrefabInstancePropertyModifications(item); }
                     SyncAccessoryMenuName(item,slot);
-                    if (GUILayout.Button(slot.name + " (" + slot.transform.childCount + ")", GUILayout.Width(125))) { Selection.activeGameObject = slot; EditorGUIUtility.PingObject(slot); }
+                    if (GUILayout.Button(slot.name + " (" + slot.transform.childCount + ")", GUILayout.Width(125))) { accessorySlot = slot; Selection.activeGameObject = slot; EditorGUIUtility.PingObject(slot); }
                     using (new EditorGUI.DisabledScope(items.Length <= 1 || slot.transform.Find("__BJ_配件子菜单") || item.transform.childCount != 0 || item.GetComponents<Component>().Length != 3))
                         if (GUILayout.Button("删除", GUILayout.Width(48)))
                         {
@@ -283,7 +283,7 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
         if(!group || group.Control==null || !child.GetComponent<ModularAvatarMenuInstaller>()) return;
         var name=AccessoryMenuName(source);
         if(group.Control.name==name && group.label==name) return;
-        Undo.RecordObject(group,"同步服装子菜单名称");
+        Undo.RecordObject(group,"同步子菜单名称");
         group.Control.name=name; group.label=name;
         EditorUtility.SetDirty(group); PrefabUtility.RecordPrefabInstancePropertyModifications(group);
     }
@@ -291,11 +291,11 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
     private void DrawAccessories(ModularAvatarMenuItem[] items, GameObject[] slots)
     {
         EditorGUILayout.Space(8);
-        EditorGUILayout.LabelField("服装独立开关 · 子菜单", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("独立开关 · 子菜单", EditorStyles.boldLabel);
         int index = Array.IndexOf(slots, accessorySlot);
         using (new EditorGUILayout.HorizontalScope())
         {
-            index = EditorGUILayout.Popup("所属服装", Mathf.Max(0,index), items.Select(m => string.IsNullOrEmpty(m.label) ? m.Control.name : m.label).ToArray());
+            index = EditorGUILayout.Popup("所属父级", Mathf.Max(0,index), items.Select(m => string.IsNullOrEmpty(m.label) ? m.Control.name : m.label).ToArray());
             using (new EditorGUI.DisabledScope(index==0))
                 if (GUILayout.Button("◀",GUILayout.Width(30))) index--;
             using (new EditorGUI.DisabledScope(index==slots.Length-1))
@@ -337,7 +337,7 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
     private void AddAccessories(ModularAvatarMenuItem source, GameObject slot, GameObject[] selected, ModularAvatarMenuItem group, Transform container)
     {
         Undo.IncrementCurrentGroup(); int undo=Undo.GetCurrentGroup();
-        Undo.SetCurrentGroupName("生成服装独立开关");
+        Undo.SetCurrentGroupName("生成独立开关");
         var created = new List<ModularAvatarMenuItem>();
         GameObject NewChild(string name, Transform parent)
         {
