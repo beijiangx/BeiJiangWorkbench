@@ -69,8 +69,13 @@ public partial class MAMutualSwitchModule
         }
         using (new EditorGUILayout.HorizontalScope())
         {
-            previewIndex = EditorGUILayout.Popup(Mathf.Clamp(previewIndex,0,choices.Length-1),
+            previewIndex = Mathf.Clamp(previewIndex,0,choices.Length-1);
+            using (new EditorGUI.DisabledScope(previewIndex==0))
+                if (GUILayout.Button("◀",GUILayout.Width(30))) { previewIndex--; dirtyShot=true; }
+            previewIndex = EditorGUILayout.Popup(previewIndex,
                 choices.Select((m,i) => (i+1) + "  " + m.name).ToArray());
+            using (new EditorGUI.DisabledScope(previewIndex>=choices.Length-1))
+                if (GUILayout.Button("▶",GUILayout.Width(30))) { previewIndex++; dirtyShot=true; }
             if (GUILayout.Button("刷新预览",GUILayout.Width(84))) dirtyShot = true;
             if (GUILayout.Button("重置镜头",GUILayout.Width(84)))
             {
