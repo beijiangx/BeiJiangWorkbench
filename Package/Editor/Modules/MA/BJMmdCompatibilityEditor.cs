@@ -17,7 +17,7 @@ namespace BeiJiangTools.Expressions
     internal static class BJMmdUI
     {
         private static Texture2D previewIcon;
-        private static Color previewColor;
+        
         static BJMmdUI()
         {
             AssemblyReloadEvents.beforeAssemblyReload += ReleaseIcon;
@@ -29,6 +29,26 @@ namespace BeiJiangTools.Expressions
             previewIcon = null;
         }
         internal static Texture2D MakeIcon(Color color)
+        {
+            var mask = GetPreviewIcon();
+            var pixels = mask.GetPixels32();
+            Color32 tint = color;
+            for (int i=0;i<pixels.Length;i++)
+                pixels[i] = new Color32(tint.r,tint.g,tint.b,(byte)((pixels[i].a*tint.a+127)/255));
+            var tex = new Texture2D(256,256,TextureFormat.RGBA32,false) { name = "BJ MMD Wink Icon", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            tex.SetPixels32(pixels); tex.Apply(false,false);
+            return tex;
+        }
+        private static Texture2D GetPreviewIcon()
+        {
+            if (!previewIcon)
+            {
+                previewIcon = MakeMask();
+                previewIcon.hideFlags = HideFlags.HideAndDontSave;
+            }
+            return previewIcon;
+        }
+        private static Texture2D MakeMask()
         {
             const int size = 256;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -72,16 +92,21 @@ namespace BeiJiangTools.Expressions
                 var v = b-a;
                 return Vector2.Distance(p,a+v*Mathf.Clamp01(Vector2.Dot(p-a,v)/v.sqrMagnitude));
             }
-            var pixels = new Color32[size*size];
+            var coverage = new float[size*size];
             for (int y=0;y<size;y++) for (int x=0;x<size;x++)
             {
                 var p = new Vector2(x+.5f,y+.5f);
-                float d = Mathf.Abs(Vector2.Distance(p,new Vector2(128,153))-76);
-                foreach(var l in lines) d = Mathf.Min(d,Segment(p,l));
-                var pixel = color;
-                pixel.a *= Mathf.Clamp01(3.5f-d);
-                pixels[y*size+x] = pixel;
+                coverage[y*size+x] = Mathf.Clamp01(3.5f-Mathf.Abs(Vector2.Distance(p,new Vector2(128,153))-76));
             }
+            foreach (var l in lines)
+            {
+                int x0=Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(l.x,l.z)-4)), x1=Mathf.Min(size-1,Mathf.CeilToInt(Mathf.Max(l.x,l.z)+4));
+                int y0=Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(l.y,l.w)-4)), y1=Mathf.Min(size-1,Mathf.CeilToInt(Mathf.Max(l.y,l.w)+4));
+                for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++)
+                    coverage[y*size+x]=Mathf.Max(coverage[y*size+x],Mathf.Clamp01(3.5f-Segment(new Vector2(x+.5f,y+.5f),l)));
+            }
+            var pixels = new Color32[size*size];
+            for(int i=0;i<pixels.Length;i++) pixels[i]=new Color32(255,255,255,(byte)Mathf.RoundToInt(coverage[i]*255));
             tex.SetPixels32(pixels); tex.Apply(false,false);
             return tex;
         }
@@ -100,19 +125,22 @@ namespace BeiJiangTools.Expressions
             else
             {
                 EditorGUILayout.PropertyField(color,new GUIContent("图标颜色"));
-                if (!previewIcon || previewColor != color.colorValue)
-                {
-                    ReleaseIcon(); previewColor = color.colorValue;
-                    previewIcon = MakeIcon(previewColor);
-                    previewIcon.hideFlags = HideFlags.HideAndDontSave;
-                }
-                display = previewIcon;
+                display = GetPreviewIcon();
             }
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.FlexibleSpace();
                 var rect = GUILayoutUtility.GetRect(80,80,GUILayout.Width(80),GUILayout.Height(80));
-                if (display) EditorGUI.DrawTextureTransparent(rect,display,ScaleMode.ScaleToFit);
+                if (display)
+                {
+                    var oldColor = GUI.color;
+                    try
+                    {
+                        if (!custom.boolValue) GUI.color = color.colorValue;
+                        GUI.DrawTexture(rect,display,ScaleMode.ScaleToFit,true);
+                    }
+                    finally { GUI.color = oldColor; }
+                }
                 else GUI.Box(rect,"无图标");
                 GUILayout.FlexibleSpace();
             }
