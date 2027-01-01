@@ -339,7 +339,7 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
                 var go=NewChild(batch[0].name,group.transform);
                 var item=Undo.AddComponent<ModularAvatarMenuItem>(go);
                 item.Control=new VRCExpressionsMenu.Control { name=go.name,type=VRCExpressionsMenu.Control.ControlType.Toggle,
-                    parameter=new VRCExpressionsMenu.Control.Parameter { name="BJ_Accessory_"+Guid.NewGuid().ToString("N") },value=1 };
+                    parameter=new VRCExpressionsMenu.Control.Parameter { name="" },value=1 };
                 item.automaticValue=true; item.isSaved=source.isSaved; item.isSynced=source.isSynced;
                 item.isDefault=batch.All(g=>g.activeSelf);
                 var toggle=Undo.AddComponent<ModularAvatarObjectToggle>(go);
