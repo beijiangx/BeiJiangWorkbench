@@ -35,30 +35,37 @@ namespace BeiJiangTools.Expressions
             tex.name = "BJ MMD Wink Icon";
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.filterMode = FilterMode.Bilinear;
-            var lines = new Vector4[] {
-                new Vector4(148,163,170,174),
-                new Vector4(170,174,148,185),
-                new Vector4(103,137,114,129),
-                new Vector4(114,129,128,126),
-                new Vector4(128,126,142,129),
-                new Vector4(142,129,153,137),
-                new Vector4(49,25,49,70),
-                new Vector4(49,70,68,45),
-                new Vector4(68,45,87,70),
-                new Vector4(87,70,87,25),
-                new Vector4(108,25,108,70),
-                new Vector4(108,70,127,45),
-                new Vector4(127,45,146,70),
-                new Vector4(146,70,146,25),
-                new Vector4(168,25,168,70),
-                new Vector4(168,70,184,70),
-                new Vector4(184,70,198,64),
-                new Vector4(198,64,205,53),
-                new Vector4(205,53,205,42),
-                new Vector4(205,42,198,31),
-                new Vector4(198,31,184,25),
-                new Vector4(184,25,168,25),
-            };
+            var lines = new List<Vector4>();
+            void Curve(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+            {
+                var prev = a;
+                for (int i=1;i<=24;i++)
+                {
+                    float t=i/24f, u=1-t;
+                    var p=u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d;
+                    lines.Add(new Vector4(prev.x,256-prev.y,p.x,256-p.y)); prev=p;
+                }
+            }
+            void C(float ax,float ay,float bx,float by,float cx,float cy,float dx,float dy)
+                => Curve(new Vector2(ax,ay),new Vector2(bx,by),new Vector2(cx,cy),new Vector2(dx,dy));
+            C(171,84,160,88,150,94,142,100); C(142,100,150,107,162,113,171,116);
+            C(111,139,115,158,132,158,135,140); C(135,140,138,158,155,158,159,139);
+            void Star(float x,float y,float s)
+            {
+                C(x,y-s,x,y-s*.3f,x+s*.3f,y,x+s,y);
+                C(x+s,y,x+s*.3f,y,x,y+s*.3f,x,y+s);
+                C(x,y+s,x,y+s*.3f,x-s*.3f,y,x-s,y);
+                C(x-s,y,x-s*.3f,y,x,y-s*.3f,x,y-s);
+            }
+            Star(203,29,14); Star(30,161,13);
+            C(49,235,53,184,65,184,72,235); C(72,235,79,184,91,184,95,235);
+            C(108,235,112,184,124,184,131,235); C(131,235,138,184,150,184,154,235);
+            C(169,235,169,222,169,210,169,197); C(169,197,215,190,215,241,169,235);
+            for(int i=0;i<96;i++)
+            {
+                float t=i*Mathf.PI*2/96, q=(i+1)*Mathf.PI*2/96;
+                lines.Add(new Vector4(96+12*Mathf.Cos(t),161+24*Mathf.Sin(t),96+12*Mathf.Cos(q),161+24*Mathf.Sin(q)));
+            }
             float Segment(Vector2 p, Vector4 l)
             {
                 var a = new Vector2(l.x,l.y); var b = new Vector2(l.z,l.w);
@@ -69,11 +76,10 @@ namespace BeiJiangTools.Expressions
             for (int y=0;y<size;y++) for (int x=0;x<size;x++)
             {
                 var p = new Vector2(x+.5f,y+.5f);
-                float d = Mathf.Abs(Vector2.Distance(p,new Vector2(128,164))-70);
+                float d = Mathf.Abs(Vector2.Distance(p,new Vector2(128,153))-76);
                 foreach(var l in lines) d = Mathf.Min(d,Segment(p,l));
-                d = Mathf.Min(d, Segment(p,new Vector4(100,169,100,181)));
                 var pixel = color;
-                pixel.a *= Mathf.Clamp01(5.5f-d);
+                pixel.a *= Mathf.Clamp01(3.5f-d);
                 pixels[y*size+x] = pixel;
             }
             tex.SetPixels32(pixels); tex.Apply(false,false);
