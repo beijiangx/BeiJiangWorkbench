@@ -49,7 +49,7 @@ namespace BeiJiangTools.Expressions
             void C(float ax,float ay,float bx,float by,float cx,float cy,float dx,float dy)
                 => Curve(new Vector2(ax,ay),new Vector2(bx,by),new Vector2(cx,cy),new Vector2(dx,dy));
             C(171,84,160,88,150,94,142,100); C(142,100,150,107,162,113,171,116);
-            C(111,139,115,158,132,158,135,140); C(135,140,138,158,155,158,159,139);
+            C(104,139,108,158,125,158,128,140); C(128,140,131,158,148,158,152,139);
             void Star(float x,float y,float s)
             {
                 C(x,y-s,x,y-s*.3f,x+s*.3f,y,x+s,y);
