@@ -44,9 +44,9 @@ namespace BeiJiangTools.Workbench
             {
                 expandedPosition = position;
                 compact = true;
-                minSize = new Vector2(80, 80);
+                minSize = new Vector2(96, 96);
                 maxSize = new Vector2(80, 80);
-                position = new Rect(expandedPosition.x, expandedPosition.y, 80, 80);
+                position = new Rect(expandedPosition.x, expandedPosition.y, 96, 96);
             }
             else
             {
@@ -324,12 +324,13 @@ namespace BeiJiangTools.Workbench
         {
             if (compact)
             {
+                if (Event.current.type == EventType.MouseMove || Event.current.type == EventType.MouseLeaveWindow) Repaint();
                 InitLayout();
                 var rect = new Rect(4, 4, Mathf.Max(1, position.width-8), Mathf.Max(1, position.height-8));
                 DrawPortraitButton(rect, true);
                 return;
             }
-            if (Event.current.type == EventType.MouseMove) Repaint();
+            if (Event.current.type == EventType.MouseMove || Event.current.type == EventType.MouseLeaveWindow) Repaint();
             EnsureStyles();
             InitLayout();
             if (!checkingUpdate && EditorApplication.timeSinceStartup - lastUpdateCheck > 1800) CheckUpdate(false);
@@ -610,18 +611,52 @@ namespace BeiJiangTools.Workbench
         }
         [Serializable] private class UpdateCleanup { public string version; public string folder; }
 
+        [NonSerialized] private bool portraitDragging, portraitMoved;
+        [NonSerialized] private Vector2 portraitDownScreen, portraitWindowStart;
         private void DrawPortraitButton(Rect rect, bool minimized)
         {
-            bool hover = rect.Contains(Event.current.mousePosition);
+            var ev = Event.current;
+            bool hover = rect.Contains(ev.mousePosition);
+            int control = GUIUtility.GetControlID("BJPortrait".GetHashCode(), FocusType.Passive, rect);
+            if (minimized)
+            {
+                if (ev.type == EventType.MouseDown && ev.button == 0 && hover)
+                {
+                    GUIUtility.hotControl = control;
+                    portraitDragging = true; portraitMoved = false;
+                    portraitDownScreen = GUIUtility.GUIToScreenPoint(ev.mousePosition);
+                    portraitWindowStart = position.position;
+                    ev.Use();
+                }
+                else if (ev.type == EventType.MouseDrag && portraitDragging && GUIUtility.hotControl == control)
+                {
+                    var delta = GUIUtility.GUIToScreenPoint(ev.mousePosition) - portraitDownScreen;
+                    if (delta.sqrMagnitude >= 16f) portraitMoved = true;
+                    if (portraitMoved) position = new Rect(portraitWindowStart + delta, position.size);
+                    ev.Use(); Repaint();
+                }
+                else if (ev.type == EventType.MouseUp && ev.button == 0 && portraitDragging && GUIUtility.hotControl == control)
+                {
+                    GUIUtility.hotControl = 0;
+                    portraitDragging = false;
+                    bool expand = !portraitMoved && hover;
+                    ev.Use();
+                    if (expand) { ToggleCompact(); GUIUtility.ExitGUI(); }
+                }
+            }
             if (portrait)
             {
-                float alpha = minimized ? (hover ? 1f : .68f) : (hover ? .78f : 1f);
-                GUI.DrawTexture(rect, portrait, ScaleMode.ScaleToFit, true, 1f,
-                    new Color(1f,1f,1f,alpha), 0f, Mathf.Min(rect.width,rect.height)*.5f);
+                float alpha = minimized ? (hover ? 1f : .68f) : (hover ? .95f : 1f);
+                float scale = hover && !portraitDragging ? 1.08f : 1f;
+                var draw = new Rect(rect.center - rect.size * scale * .5f, rect.size * scale);
+                GUI.DrawTexture(draw, portrait, ScaleMode.ScaleToFit, true, 1f,
+                    new Color(1f,1f,1f,alpha), 0f, Mathf.Min(draw.width,draw.height)*.5f);
             }
             else GUI.Label(rect, minimized ? "展开" : "收起", EditorStyles.centeredGreyMiniLabel);
-            EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
-            if (GUI.Button(rect, new GUIContent("", minimized ? "展开工作台" : "最小化工作台"), GUIStyle.none))
+            EditorGUIUtility.AddCursorRect(rect, portraitDragging ? MouseCursor.Pan : MouseCursor.Link);
+            if (minimized)
+                GUI.Label(rect, new GUIContent("", "点击展开 · 拖动移动"), GUIStyle.none);
+            else if (GUI.Button(rect, new GUIContent("", "最小化工作台"), GUIStyle.none))
             {
                 ToggleCompact();
                 GUIUtility.ExitGUI();
