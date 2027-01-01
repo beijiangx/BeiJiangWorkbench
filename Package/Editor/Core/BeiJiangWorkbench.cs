@@ -371,37 +371,57 @@ namespace BeiJiangTools.Workbench
             lastUpdateCheck = EditorApplication.timeSinceStartup;
             try
             {
-                string json = await DownloadUpdateText(UpdateRoot + "index.json?refresh=" + DateTime.UtcNow.Ticks);
-                var matches = System.Text.RegularExpressions.Regex.Matches(json, @"""version""\s*:\s*""(\d+\.\d+\.\d+)""");
                 Version best = null;
                 string hash = null;
-                foreach (System.Text.RegularExpressions.Match m in matches)
+                string source = "";
+                var errors = new List<string>();
+                foreach (string endpoint in new[] {
+                    UpdateRoot + "index.json",
+                    "https://beijiangx.github.io/BeiJiangWorkbench/index.json",
+                    "https://api.github.com/repos/beijiangx/BeiJiangWorkbench/contents/index.json?ref=main" })
                 {
-                    string v = m.Groups[1].Value;
-                    var url = UpdateRoot + "dist/" + UpdateId + "-" + v + ".zip";
-                    int at = json.IndexOf(url, m.Index, StringComparison.Ordinal);
-                    if (at < 0) continue;
-                    var h = System.Text.RegularExpressions.Regex.Match(json.Substring(at + url.Length), @"""zipSHA256""\s*:\s*""([a-fA-F0-9]{64})""");
-                    if (!h.Success || h.Index > 200) continue;
-                    if (Version.TryParse(v, out var ver) && (best == null || ver > best)) { best = ver; hash = h.Groups[1].Value; }
+                    try
+                    {
+                        string json = await DownloadUpdateText(endpoint + (endpoint.Contains("?") ? "&" : "?") + "refresh=" + DateTime.UtcNow.Ticks);
+                        if (endpoint.Contains("api.github.com"))
+                        {
+                            var response = JsonUtility.FromJson<UpdateApiResponse>(json);
+                            json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(response.content));
+                        }
+                        var matches = System.Text.RegularExpressions.Regex.Matches(json, @"""version""\s*:\s*""(\d+\.\d+\.\d+)""");
+                        foreach (System.Text.RegularExpressions.Match m in matches)
+                        {
+                            string v = m.Groups[1].Value;
+                            var url = UpdateRoot + "dist/" + UpdateId + "-" + v + ".zip";
+                            int at = json.IndexOf(url, m.Index, StringComparison.Ordinal);
+                            if (at < 0) continue;
+                            var h = System.Text.RegularExpressions.Regex.Match(json.Substring(at + url.Length), @"""zipSHA256""\s*:\s*""([a-fA-F0-9]{64})""");
+                            if (!h.Success || h.Index > 200) continue;
+                            if (Version.TryParse(v, out var ver) && (best == null || ver > best))
+                            { best = ver; hash = h.Groups[1].Value; source = endpoint; }
+                        }
+                    }
+                    catch (Exception ex) { errors.Add(endpoint + ": " + ex.Message); }
                 }
-                if (best == null) throw new Exception("无法解析更新索引");
+                if (best == null) throw new Exception("无法读取更新索引\n" + string.Join("\n", errors));
                 latestVersion = best.ToString(); updateHash = hash;
                 if (manual)
                 {
                     if (!Version.TryParse(InstalledVersion, out var current)) throw new Exception("无法识别已安装版本");
-                    EditorUtility.DisplayDialog("检查更新", "当前版本：" + current + "\n服务器版本：" + best + (best > current ? "\n发现新版本，请点击更新按钮安装。" : "\n当前已是最新版本。"), "确定");
+                    EditorUtility.DisplayDialog("检查更新", "当前版本：" + current + "\n服务器版本：" + best + "\n来源：" + source + (best > current ? "\n发现新版本，请点击更新按钮安装。" : "\n当前已是最新版本。"), "确定");
                 }
             }
             catch (Exception ex) { if (manual) EditorUtility.DisplayDialog("检查更新失败", ex.Message, "确定"); }
             finally { checkingUpdate = false; Repaint(); }
         }
+        [Serializable] private class UpdateApiResponse { public string content; }
         private static async System.Threading.Tasks.Task<string> DownloadUpdateText(string url)
         {
             using (var request = UnityEngine.Networking.UnityWebRequest.Get(url))
             {
                 request.timeout = 30;
                 request.SetRequestHeader("Cache-Control", "no-cache");
+                if (url.Contains("api.github.com")) request.SetRequestHeader("User-Agent", "BeiJiangWorkbench");
                 var operation = request.SendWebRequest();
                 while (!operation.isDone) await System.Threading.Tasks.Task.Delay(100);
                 if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success) throw new Exception(request.error);
@@ -517,8 +537,8 @@ namespace BeiJiangTools.Workbench
                     HeaderLink(new Rect(header.x, header.y+26,66,20), "Bilibili", "访问北酱的 B 站主页", "https://space.bilibili.com/8427847", new Color(.98f,.48f,.68f));
                     HeaderLink(new Rect(header.x+70, header.y+26,66,20), "GitHub", "查看插件发布页面", "https://beijiangx.github.io/BeiJiangWorkbench/", new Color(.53f,.65f,.94f));
                     HeaderLink(new Rect(header.x+140, header.y+26,66,20), "BOOTH", "访问北酱的 BOOTH 商店", "https://akbj.booth.pm", new Color(.98f,.48f,.48f));
-                    GUI.Label(new Rect(header.x, header.y+47,header.width,16), "Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
-                        { alignment = TextAnchor.UpperLeft, padding = new RectOffset(0,0,0,0), normal = { textColor = Accent } });
+                    GUI.Label(new Rect(header.x, header.y+45,header.width,13), "Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
+                        { fixedHeight = 0, alignment = TextAnchor.UpperLeft, padding = new RectOffset(0,0,0,0), normal = { textColor = Accent } });
                     if (GUI.Button(new Rect(header.x+210,header.y+26,100,20), checkingUpdate ? "检查中…" : HasUpdate ? "更新 " + latestVersion : "检查更新", EditorStyles.miniButton)) UpdateMenu();
                     GUILayout.FlexibleSpace();
 
