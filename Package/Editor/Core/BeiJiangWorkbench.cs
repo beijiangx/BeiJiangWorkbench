@@ -361,7 +361,7 @@ namespace BeiJiangTools.Workbench
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    Rect faceSlot = GUILayoutUtility.GetRect(56,84,GUILayout.Width(56),GUILayout.Height(84));
+                    Rect faceSlot = GUILayoutUtility.GetRect(56,66,GUILayout.Width(56),GUILayout.Height(66));
                     Rect face = new Rect(faceSlot.x, faceSlot.y + (faceSlot.height-56f)*.5f,56,56);
                     if (portrait != null)
                         GUI.DrawTexture(face, portrait, ScaleMode.ScaleToFit, true, 1f, Color.white, 0f, 28f);
@@ -369,7 +369,7 @@ namespace BeiJiangTools.Workbench
                     using (new EditorGUILayout.VerticalScope())
                     {
                         GUILayout.Space(3);
-                        GUILayout.Label("北酱工作台", headingStyle);
+                        GUILayout.Label("北酱工作台", new GUIStyle(headingStyle) { fixedHeight = 23 });
                         using (new EditorGUILayout.HorizontalScope())
                         {
                             HeaderLink("Bilibili", "访问北酱的 B 站主页", "https://space.bilibili.com/8427847", new Color(.98f,.48f,.68f));
@@ -379,7 +379,6 @@ namespace BeiJiangTools.Workbench
                             HeaderLink("BOOTH", "访问北酱的 BOOTH 商店", "https://akbj.booth.pm", new Color(.98f,.48f,.48f));
                             GUILayout.FlexibleSpace();
                         }
-                        GUILayout.Space(3);
                         GUILayout.Label("Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
                             { normal = { textColor = Accent } });
                     }
