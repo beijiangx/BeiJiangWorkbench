@@ -40,7 +40,7 @@ public partial class MAMutualSwitchModule
     {
         if (!iconRoot) return Array.Empty<ModularAvatarMenuItem>();
         return iconRoot.GetComponentsInChildren<ModularAvatarMenuItem>(true)
-            .Where(m => m.transform.parent && (m.transform.parent.parent == iconRoot.transform || (m.transform.parent.parent && m.transform.parent.parent.parent == iconRoot.transform && m.transform.parent.parent.name == "__BJ_AccessoryMenus")) &&
+            .Where(m => m.transform.parent && (m.transform.parent.parent == iconRoot.transform || (m.transform.parent.parent && m.transform.parent.parent.parent == iconRoot.transform && (m.transform.parent.parent.name == "__BJ_AccessoryMenus" || m.transform.parent.name == "__BJ_配件子菜单"))) &&
                 m.Control != null && m.Control.type == VRCExpressionsMenu.Control.ControlType.Toggle &&
                 m.GetComponent<ModularAvatarObjectToggle>()).ToArray();
     }
@@ -49,6 +49,7 @@ public partial class MAMutualSwitchModule
     {
         var toggle=item.GetComponent<ModularAvatarObjectToggle>();
         var targets=toggle.Objects.Where(o=>o.Active).Select(o=>o.Object.Get(toggle)).Distinct().ToArray();
+        if(targets.Length==0) targets=toggle.Objects.Select(o=>o.Object.Get(toggle)).Distinct().ToArray();
         if(targets.Length==0 || targets.Any(g=>!g || g==iconRoot || !g.transform.IsChildOf(iconRoot.transform)))
             throw new InvalidOperationException("开启目标无效或不在当前互斥组内");
         return targets.Where(g=>!targets.Any(p=>p!=g && g.transform.IsChildOf(p.transform))).ToArray();
