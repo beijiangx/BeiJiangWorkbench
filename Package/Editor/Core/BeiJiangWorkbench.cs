@@ -310,7 +310,7 @@ namespace BeiJiangTools.Workbench
                 Selection.gameObjects.Length == 1 && !EditorApplication.isPlayingOrWillChangePlaymode;
             string tip = BindHeadAction == null ? "MA 模块未加载" :
                 available ? "MA 绑定 Head · 将所选饰品绑定到头部" : "请在编辑模式下选中一个层级对象";
-            if (SquareShortcut("Head", tip, available))
+            if (SquareShortcut("绑定\nHead", tip, available))
             {
                 ShowNotification(new GUIContent(BindHeadAction()));
                 GUIUtility.ExitGUI();
@@ -333,7 +333,7 @@ namespace BeiJiangTools.Workbench
                 var inner = new Rect(square.x+1.5f,square.y+1.5f,39,39);
                 GUI.DrawTexture(inner, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 1f, fill, 0f, 4.5f);
                 var label = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter,
-                    fontSize = 12, padding = new RectOffset(), normal = { textColor = rim } };
+                    fontSize = 12, fixedHeight = 0, wordWrap = false, padding = new RectOffset(), normal = { textColor = rim } };
                 GUI.Label(square, caption, label);
             }
             if (hover) shortcutHint = tip;
@@ -731,7 +731,7 @@ namespace BeiJiangTools.Workbench
                     GUILayout.FlexibleSpace();
                     DrawHeadShortcut();
                     GUILayout.Space(4);
-                    if (SquareShortcut("开关", "为选中部件创建 MA 独立开关，并加入图标拍摄",
+                    if (SquareShortcut("生成\n开关", "为选中部件创建 MA 独立开关，并加入图标拍摄",
                         SingleToggleAction != null && Selection.gameObjects.Length>0 &&
                         !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling))
                     {
@@ -752,14 +752,14 @@ namespace BeiJiangTools.Workbench
                     bool canAttach = EyeSwitchAction != null && eyeTarget && Selection.gameObjects.Length == 1 &&
                         !EditorUtility.IsPersistent(eyeTarget) && eyeTarget.scene.IsValid() &&
                         !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling;
-                    if (SquareShortcut("眼睛", "眼睛材质切换器 · 挂载到层级中选中的单个物体", canAttach))
+                    if (SquareShortcut("眼睛\n材质", "眼睛材质切换器 · 挂载到层级中选中的单个物体", canAttach))
                     {
                         ShowNotification(new GUIContent(EyeSwitchAction()));
                         Repaint();
                         GUIUtility.ExitGUI();
                     }
                     GUILayout.Space(4);
-                    if (SquareShortcut(editing ? "完成" : "排序", editing ? "完成排序" : "拖动工具调整顺序和分类", active: editing))
+                    if (SquareShortcut(editing ? "完成\n排序" : "工具\n排序", editing ? "完成排序" : "拖动工具调整顺序和分类", active: editing))
                     {
                         editing = !editing;
                         sidebarScroll = Vector2.zero;
