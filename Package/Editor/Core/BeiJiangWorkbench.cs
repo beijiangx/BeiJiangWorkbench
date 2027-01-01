@@ -170,9 +170,13 @@ namespace BeiJiangTools.Workbench
             SaveLayout();
         }
 
+        private static bool IsOther(string id) => id == "suffix" || id == "rename" || id == "lock";
+        private int ToolGroup(string id) => pinned.Contains(id) ? 0 : IsOther(id) ? 2 : 1;
+        private bool OtherExpanded => EditorPrefs.GetBool(Pref + "OtherExpanded", false);
+        private bool ShowOther => OtherExpanded || editing || !string.IsNullOrWhiteSpace(search);
         private void Move(string id, int direction)
         {
-            var group = order.Where(x => pinned.Contains(x) == pinned.Contains(id)).ToList();
+            var group = order.Where(x => ToolGroup(x) == ToolGroup(id)).ToList();
             int next = group.IndexOf(id) + direction;
             if (next < 0 || next >= group.Count) return;
             int from = order.IndexOf(id), to = order.IndexOf(group[next]);
@@ -186,7 +190,7 @@ namespace BeiJiangTools.Workbench
             return BeiJiangToolRegistry.Tools.Where(t => editing || string.IsNullOrWhiteSpace(search) ||
                 (t.Info.Title + " " + t.Info.Category + " " + t.Info.Description + " " + t.Info.Id)
                 .IndexOf(search.Trim(), StringComparison.OrdinalIgnoreCase) >= 0)
-                .OrderByDescending(t => pinned.Contains(t.Info.Id)).ThenBy(t => order.IndexOf(t.Info.Id));
+                .OrderBy(t => ToolGroup(t.Info.Id)).ThenBy(t => order.IndexOf(t.Info.Id));
         }
 
         private void Stripe(Color tint, float height)
@@ -546,11 +550,23 @@ namespace BeiJiangTools.Workbench
                 using (var sc = new EditorGUILayout.ScrollViewScope(sidebarScroll))
                 {
                     sidebarScroll = sc.scrollPosition;
-                    foreach (var group in Filtered().GroupBy(t => pinned.Contains(t.Info.Id)))
+                    foreach (var group in Filtered().GroupBy(t => ToolGroup(t.Info.Id)))
                     {
                         GUILayout.Space(5);
-                        GUILayout.Label(group.Key ? "已置顶" : "工具列表", new GUIStyle(sectionStyle)
-                            { normal = { textColor = group.Key ? Gold : Accent } });
+                        if (group.Key == 2)
+                        {
+                            bool expanded = EditorGUILayout.Foldout(ShowOther, "其他工具", true, EditorStyles.foldoutHeader);
+                            if (expanded != ShowOther && !editing && string.IsNullOrWhiteSpace(search))
+                            {
+                                EditorPrefs.SetBool(Pref + "OtherExpanded", expanded);
+                                Repaint();
+                                GUIUtility.ExitGUI();
+                            }
+                            if (!ShowOther) continue;
+                        }
+                        else
+                            GUILayout.Label(group.Key == 0 ? "已置顶" : "工具列表", new GUIStyle(sectionStyle)
+                                { normal = { textColor = group.Key == 0 ? Gold : Accent } });
                         var items = group.ToList();
                         for (int i = 0; i < items.Count; i++)
                         {
@@ -645,7 +661,7 @@ namespace BeiJiangTools.Workbench
                 pageScroll = area.scrollPosition;
                 GUILayout.Space(6);
                 GUILayout.Label(editing ? "用左侧箭头调整组内顺序，星标可切换置顶。" : "点击星标置顶常用工具", sectionStyle);
-                foreach (var tool in Filtered())
+                foreach (var tool in Filtered().Where(t => ToolGroup(t.Info.Id) != 2 || ShowOther))
                 {
                     string id = tool.Info.Id;
                     using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox, GUILayout.Height(58)))
