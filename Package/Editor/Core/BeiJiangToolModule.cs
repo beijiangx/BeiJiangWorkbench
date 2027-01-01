@@ -122,10 +122,76 @@ namespace BeiJiangTools.Workbench
         }
     }
 
+    // Shared rounded translucent panels, matching the expression manager.
+    public static class BJWorkbenchUI
+    {
+        private static readonly Dictionary<int, Texture2D> panels = new Dictionary<int, Texture2D>();
+        private static readonly Color[] palette = {
+            new Color(.33f,.68f,1f), new Color(.32f,.83f,.68f), new Color(.7f,.53f,.98f),
+            new Color(1f,.65f,.39f), new Color(.95f,.48f,.68f) };
+        static BJWorkbenchUI()
+        {
+            AssemblyReloadEvents.beforeAssemblyReload += Dispose;
+            EditorApplication.quitting += Dispose;
+        }
+        private static void Dispose()
+        {
+            foreach (var tex in panels.Values) if (tex) UnityEngine.Object.DestroyImmediate(tex);
+            panels.Clear();
+        }
+        public static GUIStyle PanelStyle(int index)
+        {
+            index = Mathf.Clamp(index, 0, palette.Length-1);
+            if (!panels.TryGetValue(index, out var tex) || !tex)
+            {
+                tex = new Texture2D(32,32,TextureFormat.RGBA32,false)
+                    { hideFlags=HideFlags.HideAndDontSave, wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear };
+                for (int y=0;y<32;y++)
+                for (int x=0;x<32;x++)
+                {
+                    float dx=Mathf.Max(0,Mathf.Abs(x-15.5f)-7.5f);
+                    float dy=Mathf.Max(0,Mathf.Abs(y-15.5f)-7.5f);
+                    float dist=Mathf.Sqrt(dx*dx+dy*dy);
+                    Color color=palette[index];
+                    color.a=Mathf.Clamp01(8.5f-dist)*(Mathf.Lerp(.045f,.145f,y/31f)+.18f*Mathf.Clamp01(dist-6.6f));
+                    tex.SetPixel(x,y,color);
+                }
+                tex.Apply(false,true);
+                panels[index]=tex;
+            }
+            var style=new GUIStyle { border=new RectOffset(9,9,9,9), padding=new RectOffset(12,12,11,11), margin=new RectOffset(4,4,6,6) };
+            style.normal.background=tex;
+            return style;
+        }
+        internal static int ModuleTint(string id)
+        {
+            switch(id)
+            {
+                case "materials": case "lock": return 2;
+                case "ma.switch": return 1;
+                case "assets": case "rename": return 3;
+                case "suffix": return 4;
+                default: return 0;
+            }
+        }
+    }
+
     internal static class BeiJiangToolGUI
     {
         // Legacy IMGUI tools may alter GUI globals; isolate them so they cannot
         // affect workbench navigation, header controls, or other tools.
+        private static void DrawPanel(BeiJiangToolModule module)
+        {
+            var info = (BeiJiangToolAttribute)Attribute.GetCustomAttribute(module.GetType(), typeof(BeiJiangToolAttribute));
+            if (info == null || info.Id == "ma.expression.menu")
+            {
+                module.DrawGUI();
+                return;
+            }
+            using (new EditorGUILayout.VerticalScope(BJWorkbenchUI.PanelStyle(BJWorkbenchUI.ModuleTint(info.Id)), GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true)))
+                module.DrawGUI();
+        }
+
         internal static void Draw(BeiJiangToolModule module, ref Vector2 scroll)
         {
             bool enabled = GUI.enabled;
@@ -136,13 +202,13 @@ namespace BeiJiangTools.Workbench
             bool mixed = EditorGUI.showMixedValue;
             try
             {
-                if (module.OwnsScroll) module.DrawGUI();
+                if (module.OwnsScroll) DrawPanel(module);
                 else
                 {
                     using (var area = new EditorGUILayout.ScrollViewScope(scroll))
                     {
                         scroll = area.scrollPosition;
-                        module.DrawGUI();
+                        DrawPanel(module);
                     }
                 }
             }
