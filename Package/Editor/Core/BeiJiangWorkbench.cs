@@ -44,9 +44,9 @@ namespace BeiJiangTools.Workbench
             {
                 expandedPosition = position;
                 compact = true;
-                minSize = new Vector2(96, 96);
+                minSize = new Vector2(64, 64);
                 maxSize = new Vector2(80, 80);
-                position = new Rect(expandedPosition.x, expandedPosition.y, 96, 96);
+                position = new Rect(expandedPosition.x, expandedPosition.y, 64, 64);
             }
             else
             {
@@ -618,7 +618,6 @@ namespace BeiJiangTools.Workbench
             var ev = Event.current;
             bool hover = rect.Contains(ev.mousePosition);
             int control = GUIUtility.GetControlID("BJPortrait".GetHashCode(), FocusType.Passive, rect);
-            if (minimized)
             {
                 if (ev.type == EventType.MouseDown && ev.button == 0 && hover)
                 {
@@ -654,13 +653,7 @@ namespace BeiJiangTools.Workbench
             }
             else GUI.Label(rect, minimized ? "展开" : "收起", EditorStyles.centeredGreyMiniLabel);
             EditorGUIUtility.AddCursorRect(rect, portraitDragging ? MouseCursor.Pan : MouseCursor.Link);
-            if (minimized)
-                GUI.Label(rect, new GUIContent("", "点击展开 · 拖动移动"), GUIStyle.none);
-            else if (GUI.Button(rect, new GUIContent("", "最小化工作台"), GUIStyle.none))
-            {
-                ToggleCompact();
-                GUIUtility.ExitGUI();
-            }
+            GUI.Label(rect, new GUIContent("", minimized ? "点击展开 · 拖动移动" : "最小化工作台 · 拖动移动窗口"), GUIStyle.none);
         }
 
         private void DrawHeader(BeiJiangToolModule module)
