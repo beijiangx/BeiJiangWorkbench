@@ -185,6 +185,24 @@
           },
           "url": "https://raw.githubusercontent.com/beijiangx/BeiJiangWorkbench/main/dist/com.beijiangx.workbench-1.23.5.zip",
           "zipSHA256": "faf650febcfc212e01bfb108b7add0732dc88b96e3fc3e8e213984ed748a4951"
+        },
+        "1.23.6": {
+          "name": "com.beijiangx.workbench",
+          "displayName": "北酱工作台 · BeiJiang Workbench",
+          "version": "1.23.6",
+          "unity": "2022.3",
+          "description": "VRChat Avatar 编辑工具，含表情管理器、捏脸窗口、MA 菜单、图标拍摄、材质编辑、资源整理和场景备份。",
+          "author": {
+            "name": "beijiangx",
+            "url": "https://github.com/beijiangx"
+          },
+          "vpmDependencies": {
+            "com.vrchat.avatars": ">=3.8.1",
+            "nadena.dev.modular-avatar": ">=1.11.0",
+            "nadena.dev.ndmf": ">=1.6.0"
+          },
+          "url": "https://raw.githubusercontent.com/beijiangx/BeiJiangWorkbench/main/dist/com.beijiangx.workbench-1.23.6.zip",
+          "zipSHA256": "8de810a07053df6f2cdf59a582099514046b20671ef6f207b8654dad760e71ca"
         }
       }
     }
