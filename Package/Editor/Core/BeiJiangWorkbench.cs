@@ -44,9 +44,9 @@ namespace BeiJiangTools.Workbench
             {
                 expandedPosition = position;
                 compact = true;
-                minSize = new Vector2(180, 48);
-                maxSize = new Vector2(180, 48);
-                position = new Rect(expandedPosition.x, expandedPosition.y, 180, 48);
+                minSize = new Vector2(80, 80);
+                maxSize = new Vector2(80, 80);
+                position = new Rect(expandedPosition.x, expandedPosition.y, 80, 80);
             }
             else
             {
@@ -324,8 +324,9 @@ namespace BeiJiangTools.Workbench
         {
             if (compact)
             {
-                GUILayout.Space(5);
-                if (GUILayout.Button("北酱工作台  ·  展开", GUILayout.Height(32))) { ToggleCompact(); GUIUtility.ExitGUI(); }
+                InitLayout();
+                var rect = new Rect(4, 4, Mathf.Max(1, position.width-8), Mathf.Max(1, position.height-8));
+                DrawPortraitButton(rect, true);
                 return;
             }
             if (Event.current.type == EventType.MouseMove) Repaint();
@@ -609,6 +610,24 @@ namespace BeiJiangTools.Workbench
         }
         [Serializable] private class UpdateCleanup { public string version; public string folder; }
 
+        private void DrawPortraitButton(Rect rect, bool minimized)
+        {
+            bool hover = rect.Contains(Event.current.mousePosition);
+            if (portrait)
+            {
+                float alpha = minimized ? (hover ? 1f : .68f) : (hover ? .78f : 1f);
+                GUI.DrawTexture(rect, portrait, ScaleMode.ScaleToFit, true, 1f,
+                    new Color(1f,1f,1f,alpha), 0f, Mathf.Min(rect.width,rect.height)*.5f);
+            }
+            else GUI.Label(rect, minimized ? "展开" : "收起", EditorStyles.centeredGreyMiniLabel);
+            EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
+            if (GUI.Button(rect, new GUIContent("", minimized ? "展开工作台" : "最小化工作台"), GUIStyle.none))
+            {
+                ToggleCompact();
+                GUIUtility.ExitGUI();
+            }
+        }
+
         private void DrawHeader(BeiJiangToolModule module)
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -617,8 +636,7 @@ namespace BeiJiangTools.Workbench
                 {
                     Rect faceSlot = GUILayoutUtility.GetRect(56,66,GUILayout.Width(56),GUILayout.Height(66));
                     Rect face = new Rect(faceSlot.x, faceSlot.y + (faceSlot.height-56f)*.5f,56,56);
-                    if (portrait != null)
-                        GUI.DrawTexture(face, portrait, ScaleMode.ScaleToFit, true, 1f, Color.white, 0f, 28f);
+                    DrawPortraitButton(face, false);
                     GUILayout.Space(7);
                     Rect header = GUILayoutUtility.GetRect(224, 66, GUILayout.ExpandWidth(true), GUILayout.Height(66));
                     GUI.Label(new Rect(header.x, header.y, header.width, 23), "北酱工作台", new GUIStyle(headingStyle) { fixedHeight = 0, alignment = TextAnchor.MiddleLeft });
@@ -628,7 +646,6 @@ namespace BeiJiangTools.Workbench
                     GUI.Label(new Rect(header.x, header.y+45,header.width,13), "Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
                         { fixedHeight = 0, alignment = TextAnchor.UpperLeft, padding = new RectOffset(0,0,0,0), normal = { textColor = Accent } });
                     if (GUI.Button(new Rect(header.x+210,header.y+26,100,20), checkingUpdate ? "检查中…" : HasUpdate ? "更新 " + latestVersion : "检查更新", EditorStyles.miniButton)) CheckUpdate(true);
-                    if (GUI.Button(new Rect(header.xMax-70, header.y, 70, 23), "收起 ▾", EditorStyles.miniButton)) { ToggleCompact(); GUIUtility.ExitGUI(); }
                     GUILayout.FlexibleSpace();
 
                 }
