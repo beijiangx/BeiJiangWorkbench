@@ -357,7 +357,7 @@ namespace BeiJiangTools.Workbench
                     {
                         GUILayout.Space(3);
                         GUILayout.Label("北酱改模工作台", headingStyle);
-                        GUILayout.Label("Avatar Workbench   /   1.21.1", new GUIStyle(EditorStyles.miniBoldLabel)
+                        GUILayout.Label("Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
                             { normal = { textColor = Accent } });
                     }
                     GUILayout.FlexibleSpace();
