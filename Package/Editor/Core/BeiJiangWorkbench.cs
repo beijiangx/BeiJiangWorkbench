@@ -74,6 +74,16 @@ namespace BeiJiangTools.Workbench
         {
             if (navStyle != null && skin == EditorGUIUtility.isProSkin) return;
             skin = EditorGUIUtility.isProSkin;
+            if (icons != null)
+            {
+                foreach (var image in icons.Values)
+                {
+                    if (image == null) continue;
+                    ownedImages?.Remove(image);
+                    DestroyImmediate(image);
+                }
+                icons.Clear();
+            }
             navStyle = new GUIStyle(EditorStyles.miniButton) {
                 alignment = TextAnchor.MiddleLeft, padding = new RectOffset(12, 8, 5, 5),
                 fixedHeight = 32, fontSize = 12
@@ -265,6 +275,7 @@ namespace BeiJiangTools.Workbench
         }
 
         // Use this shared style for every new quick action.
+        [NonSerialized] private string shortcutHint;
         private bool RoundShortcut(string caption, string tip, bool available = true, bool active = false)
         {
             Rect slot = GUILayoutUtility.GetRect(42, 56, GUILayout.Width(42), GUILayout.Height(56));
@@ -282,6 +293,7 @@ namespace BeiJiangTools.Workbench
                     fontSize = 12, padding = new RectOffset(), normal = { textColor = rim } };
                 GUI.Label(circle, caption, label);
             }
+            if (hover) shortcutHint = tip;
             if (hover && available) EditorGUIUtility.AddCursorRect(circle, MouseCursor.Link);
             using (new EditorGUI.DisabledScope(!available || (!hover && Event.current.type == EventType.MouseDown)))
             {
@@ -375,14 +387,80 @@ namespace BeiJiangTools.Workbench
         }
 
         [NonSerialized] private Dictionary<string, Texture2D> icons;
+        private static void ToolColors(string id, out Color left, out Color right)
+        {
+            switch (id)
+                {
+                    case "physbone": left = new Color(.18f,.68f,.98f); right = new Color(.48f,.39f,.94f); break;
+                    case "materials": left = new Color(.69f,.43f,.98f); right = new Color(.99f,.48f,.72f); break;
+                    case "ma.switch": left = new Color(.10f,.76f,.71f); right = new Color(.20f,.53f,.99f); break;
+                    case "suffix": left = new Color(.95f,.48f,.63f); right = new Color(.60f,.44f,.94f); break;
+                    case "rename": left = new Color(.96f,.60f,.24f); right = new Color(.98f,.43f,.52f); break;
+                    case "studio": left = new Color(.40f,.63f,.99f); right = new Color(.90f,.48f,.87f); break;
+                    case "lock": left = new Color(.52f,.32f,.88f); right = new Color(.25f,.65f,.86f); break;
+                    case "autosave": left = new Color(.23f,.78f,.87f); right = new Color(.38f,.43f,.95f); break;
+                    case "assets": left = new Color(.97f,.75f,.24f); right = new Color(.96f,.49f,.27f); break;
+                    default: left = new Color(.34f,.62f,.99f); right = new Color(.59f,.42f,.91f); break;
+                }
+        }
+
+        private static float[][] IconLines(string id)
+        {
+            switch (id)
+            {
+                case "physbone": return new float[][] { new float[] { 5, 19, 19, 5 }, new float[] { 3, 17, 5, 15, 9, 19, 7, 21, 3, 21, 3, 17 }, new float[] { 15, 5, 17, 3, 21, 3, 21, 7, 19, 9, 15, 5 } };
+                case "suffix": return new float[][] { new float[] { 4, 5, 4, 19 }, new float[] { 4, 12, 10, 12 }, new float[] { 10, 5, 10, 19 }, new float[] { 14, 12, 21, 12 }, new float[] { 17.5f, 8.5f, 17.5f, 15.5f } };
+                case "rename": return new float[][] { new float[] { 3, 5, 13, 5 }, new float[] { 8, 5, 8, 19 }, new float[] { 4, 19, 12, 19 }, new float[] { 14, 15, 20, 9, 22, 11, 16, 17, 13, 18, 14, 15 } };
+                case "materials": return new float[][] { new float[] { 12, 3, 21, 8, 21, 16, 12, 21, 3, 16, 3, 8, 12, 3 }, new float[] { 3, 8, 12, 13, 21, 8 }, new float[] { 12, 13, 12, 21 } };
+                case "ma.switch": return new float[][] { new float[] { 7, 7, 17, 7, 20, 8, 21, 10, 21, 14, 20, 16, 17, 17, 7, 17, 4, 16, 3, 14, 3, 10, 4, 8, 7, 7 }, new float[] { 15, 10, 17, 9, 19, 10, 19, 14, 17, 15, 15, 14, 15, 10 } };
+                case "studio": return new float[][] { new float[] { 3, 7, 7, 7, 9, 4, 15, 4, 17, 7, 21, 7, 21, 20, 3, 20, 3, 7 }, new float[] { 12, 9, 15, 10, 16, 13, 15, 16, 12, 17, 9, 16, 8, 13, 9, 10, 12, 9 } };
+                case "ma.expression.menu": return new float[][] { new float[] { 12, 3, 17, 4, 20, 7, 21, 12, 20, 17, 17, 20, 12, 21, 7, 20, 4, 17, 3, 12, 4, 7, 7, 4, 12, 3 }, new float[] { 8, 9, 8, 10 }, new float[] { 16, 9, 16, 10 }, new float[] { 7, 14, 9, 16, 12, 17, 15, 16, 17, 14 } };
+                case "assets": return new float[][] { new float[] { 3, 6, 10, 6, 12, 9, 21, 9, 21, 20, 3, 20, 3, 6 }, new float[] { 3, 12, 21, 12 } };
+                case "autosave": return new float[][] { new float[] { 4, 3, 17, 3, 21, 7, 21, 21, 3, 21, 3, 3, 4, 3 }, new float[] { 7, 3, 7, 9, 16, 9, 16, 3 }, new float[] { 7, 21, 7, 14, 17, 14, 17, 21 } };
+                case "lock": return new float[][] { new float[] { 5, 10, 19, 10, 19, 21, 5, 21, 5, 10 }, new float[] { 8, 10, 8, 6, 10, 3, 14, 3, 16, 6, 16, 10 }, new float[] { 12, 14, 12, 17 } };
+                default: return new float[][] { new float[] { 12,3,21,12,12,21,3,12,12,3 } };
+            }
+        }
+
+        private Texture2D MakeLineIcon(string id)
+        {
+            const int size = 96;
+            ToolColors(id, out Color left, out Color right);
+            var lines = IconLines(id);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var p = new Vector2((x + .5f) * 24f / size, 24f - (y + .5f) * 24f / size);
+                float distance = 100f;
+                foreach (var line in lines)
+                    for (int i = 0; i + 3 < line.Length; i += 2)
+                    {
+                        var a = new Vector2(line[i], line[i+1]);
+                        var b = new Vector2(line[i+2], line[i+3]);
+                        var d = b - a;
+                        float t = Mathf.Clamp01(Vector2.Dot(p-a,d) / Mathf.Max(.001f,d.sqrMagnitude));
+                        distance = Mathf.Min(distance, Vector2.Distance(p,a+t*d));
+                    }
+                Color tint = Color.Lerp(left,right,x/(float)(size-1));
+                tint = Color.Lerp(tint, skin ? Color.white : new Color(.12f,.17f,.29f), skin ? .30f : .34f);
+                tint.a = Mathf.Clamp01((1.15f-distance)*4f);
+                pixels[y*size+x] = tint;
+            }
+            var tex = new Texture2D(size,size,TextureFormat.RGBA32,false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            tex.SetPixels(pixels);
+            tex.Apply(false,true);
+            if (ownedImages == null) ownedImages = new List<Texture2D>();
+            ownedImages.Add(tex);
+            return tex;
+        }
+
         private void ToolIcon(string id, float size, float height)
         {
             if (icons == null) icons = new Dictionary<string, Texture2D>();
             if (!icons.TryGetValue(id, out var icon))
             {
-                string path = AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(this));
-                if (!string.IsNullOrEmpty(path))
-                    icon = LoadArtwork(path.Substring(0, path.LastIndexOf('/') + 1) + "Icons/" + id + ".png");
+                icon = MakeLineIcon(id);
                 icons[id] = icon;
             }
             if (icon == null) return;
@@ -399,6 +477,7 @@ namespace BeiJiangTools.Workbench
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 GUILayout.Label("快捷操作", new GUIStyle(sectionStyle) { normal = { textColor = Accent } });
+                shortcutHint = null;
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     GUILayout.FlexibleSpace();
@@ -441,6 +520,8 @@ namespace BeiJiangTools.Workbench
                     }
                     GUILayout.FlexibleSpace();
                 }
+            var hintStyle = new GUIStyle(EditorStyles.wordWrappedMiniLabel) { alignment = TextAnchor.MiddleCenter };
+                GUILayout.Label(shortcutHint ?? "鼠标悬停查看功能说明", hintStyle, GUILayout.Height(32));
             }
             GUILayout.Space(5);
         }
@@ -516,19 +597,7 @@ namespace BeiJiangTools.Workbench
             if (!rowGradients.TryGetValue(id, out var texture) || texture == null)
             {
                 Color left, right;
-                switch (id)
-                {
-                    case "physbone": left = new Color(.18f,.68f,.98f); right = new Color(.48f,.39f,.94f); break;
-                    case "materials": left = new Color(.69f,.43f,.98f); right = new Color(.99f,.48f,.72f); break;
-                    case "ma.switch": left = new Color(.10f,.76f,.71f); right = new Color(.20f,.53f,.99f); break;
-                    case "suffix": left = new Color(.95f,.48f,.63f); right = new Color(.60f,.44f,.94f); break;
-                    case "rename": left = new Color(.96f,.60f,.24f); right = new Color(.98f,.43f,.52f); break;
-                    case "studio": left = new Color(.40f,.63f,.99f); right = new Color(.90f,.48f,.87f); break;
-                    case "lock": left = new Color(.52f,.32f,.88f); right = new Color(.25f,.65f,.86f); break;
-                    case "autosave": left = new Color(.23f,.78f,.87f); right = new Color(.38f,.43f,.95f); break;
-                    case "assets": left = new Color(.97f,.75f,.24f); right = new Color(.96f,.49f,.27f); break;
-                    default: left = new Color(.34f,.62f,.99f); right = new Color(.59f,.42f,.91f); break;
-                }
+                ToolColors(id, out left, out right);
                 texture = new Texture2D(128, 1, TextureFormat.RGBA32, false)
                 {
                     hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp,
