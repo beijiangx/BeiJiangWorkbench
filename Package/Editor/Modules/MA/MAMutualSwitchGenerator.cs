@@ -258,9 +258,102 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
                         }
                 }
             }
+            DrawAccessories(items, slots);
             addCount = Mathf.Clamp(EditorGUILayout.IntField("新增数量", addCount), 1, 255);
             using (new EditorGUI.DisabledScope(items.Length + addCount > 255))
                 if (GUILayout.Button("添加开关", GUILayout.Height(30))) { ChangeExisting(items, slots, -1, addCount); GUIUtility.ExitGUI(); }
+        }
+    }
+
+    [SerializeField] private GameObject accessorySlot;
+    [SerializeField] private bool accessoryGroupSelection;
+    [SerializeField] private bool accessoryAutoIcon = true;
+    private void DrawAccessories(ModularAvatarMenuItem[] items, GameObject[] slots)
+    {
+        EditorGUILayout.Space(8);
+        EditorGUILayout.LabelField("服装独立开关 · 子菜单", EditorStyles.boldLabel);
+        int index = Array.IndexOf(slots, accessorySlot);
+        index = EditorGUILayout.Popup("所属服装", Mathf.Max(0,index), items.Select(m => m.Control.name).ToArray());
+        accessorySlot = slots[index];
+        var selected = Selection.gameObjects.Where(g => g && g != accessorySlot &&
+            g.transform.IsChildOf(accessorySlot.transform) && !EditorUtility.IsPersistent(g)).Distinct().ToArray();
+        selected = selected.Where(g => !selected.Any(p => p != g && g.transform.IsChildOf(p.transform))).ToArray();
+        var container = editRoot.transform.Find("__BJ_AccessoryMenus");
+        var group = container ? container.GetComponentsInChildren<ModularAvatarMenuItem>(true)
+            .FirstOrDefault(m => m.transform.parent == container && m.Control != null &&
+                m.Control.type == VRCExpressionsMenu.Control.ControlType.SubMenu &&
+                m.name == accessorySlot.name) : null;
+        var existing = group ? group.GetComponentsInChildren<ModularAvatarMenuItem>(true)
+            .Where(m => m.transform.parent == group.transform && m.Control != null).ToArray() : Array.Empty<ModularAvatarMenuItem>();
+        foreach (var m in existing)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (m.Control.icon) GUILayout.Label(m.Control.icon,GUILayout.Width(32),GUILayout.Height(32));
+                var name = EditorGUILayout.DelayedTextField(m.Control.name);
+                if (name != m.Control.name) { Undo.RecordObject(m,"修改配件菜单"); m.Control.name=name; EditorUtility.SetDirty(m); PrefabUtility.RecordPrefabInstancePropertyModifications(m); }
+                if (GUILayout.Button("定位",GUILayout.Width(48))) { Selection.activeGameObject=m.gameObject; EditorGUIUtility.PingObject(m); }
+            }
+        }
+        EditorGUILayout.HelpBox("在层级中选择所属服装内部的部件。子菜单独立安装，不改变原互斥菜单；请注意 VRChat 每级菜单最多 8 项。",MessageType.Info);
+        accessoryGroupSelection = EditorGUILayout.ToggleLeft("将选中部件合并为一个开关",accessoryGroupSelection);
+        accessoryAutoIcon = EditorGUILayout.ToggleLeft("自动拍摄新开关图标",accessoryAutoIcon);
+        EditorGUILayout.LabelField("已选部件",selected.Length.ToString());
+        using (new EditorGUI.DisabledScope(selected.Length==0 || existing.Length+(accessoryGroupSelection?1:selected.Length)>8))
+            if (GUILayout.Button("添加独立开关",GUILayout.Height(30)))
+            {
+                AddAccessories(items[index],accessorySlot,selected,group,container);
+                GUIUtility.ExitGUI();
+            }
+    }
+
+    private void AddAccessories(ModularAvatarMenuItem source, GameObject slot, GameObject[] selected, ModularAvatarMenuItem group, Transform container)
+    {
+        Undo.IncrementCurrentGroup(); int undo=Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("生成服装独立开关");
+        var created = new List<ModularAvatarMenuItem>();
+        GameObject NewChild(string name, Transform parent)
+        {
+            var go=new GameObject(name); Undo.RegisterCreatedObjectUndo(go,"新增配件菜单");
+            Undo.SetTransformParent(go.transform,parent,"新增配件菜单");
+            go.transform.localPosition=Vector3.zero; go.transform.localRotation=Quaternion.identity; go.transform.localScale=Vector3.one;
+            return go;
+        }
+        try
+        {
+            if (!container) container=NewChild("__BJ_AccessoryMenus",editRoot.transform).transform;
+            if (!group)
+            {
+                var go=NewChild(slot.name,container);
+                group=Undo.AddComponent<ModularAvatarMenuItem>(go);
+                group.Control=new VRCExpressionsMenu.Control { name=source.Control.name+" 配件",type=VRCExpressionsMenu.Control.ControlType.SubMenu };
+                group.MenuSource=SubmenuSource.Children;
+                var installer=Undo.AddComponent<ModularAvatarMenuInstaller>(go);
+                var original=source.transform.parent.GetComponent<ModularAvatarMenuInstaller>();
+                if(original) EditorUtility.CopySerialized(original,installer);
+            }
+            var batches=accessoryGroupSelection ? new[]{selected} : selected.Select(g=>new[]{g}).ToArray();
+            foreach(var batch in batches)
+            {
+                var go=NewChild(batch[0].name,group.transform);
+                var item=Undo.AddComponent<ModularAvatarMenuItem>(go);
+                item.Control=new VRCExpressionsMenu.Control { name=go.name,type=VRCExpressionsMenu.Control.ControlType.Toggle,
+                    parameter=new VRCExpressionsMenu.Control.Parameter { name="BJ_Accessory_"+Guid.NewGuid().ToString("N") },value=1 };
+                item.automaticValue=true; item.isSaved=source.isSaved; item.isSynced=source.isSynced;
+                item.isDefault=batch.All(g=>g.activeSelf);
+                var toggle=Undo.AddComponent<ModularAvatarObjectToggle>(go);
+                toggle.Objects=batch.Select(g=>new ToggledObject { Object=new AvatarObjectReference(g),Active=true }).ToList();
+                created.Add(item);
+            }
+            Undo.CollapseUndoOperations(undo);
+        }
+        catch(Exception ex) { Undo.RevertAllDownToGroup(undo); Debug.LogException(ex); return; }
+        dirtyShot=true;
+        if(accessoryAutoIcon)
+        {
+            var previous=iconMode;
+            try { iconMode=WriteMode.MissingOnly; CaptureIcons(created.ToArray()); }
+            finally { iconMode=previous; }
         }
     }
 
