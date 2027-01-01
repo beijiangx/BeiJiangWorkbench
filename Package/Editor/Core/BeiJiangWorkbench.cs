@@ -309,7 +309,7 @@ namespace BeiJiangTools.Workbench
                 Selection.gameObjects.Length == 1 && !EditorApplication.isPlayingOrWillChangePlaymode;
             string tip = BindHeadAction == null ? "MA 模块未加载" :
                 available ? "MA 绑定 Head · 将所选饰品绑定到头部" : "请在编辑模式下选中一个层级对象";
-            if (RoundShortcut("Head", tip, available))
+            if (SquareShortcut("Head", tip, available))
             {
                 ShowNotification(new GUIContent(BindHeadAction()));
                 GUIUtility.ExitGUI();
@@ -318,28 +318,28 @@ namespace BeiJiangTools.Workbench
 
         // Use this shared style for every new quick action.
         [NonSerialized] private string shortcutHint;
-        private bool RoundShortcut(string caption, string tip, bool available = true, bool active = false)
+        private bool SquareShortcut(string caption, string tip, bool available = true, bool active = false)
         {
             Rect slot = GUILayoutUtility.GetRect(42, 56, GUILayout.Width(42), GUILayout.Height(56));
-            Rect circle = new Rect(slot.x, slot.y + 7, 42, 42);
-            bool hover = (Event.current.mousePosition - circle.center).sqrMagnitude <= 441f;
+            Rect square = new Rect(slot.x, slot.y + 7, 42, 42);
+            bool hover = square.Contains(Event.current.mousePosition);
             if (Event.current.type == EventType.Repaint)
             {
                 Color rim = !available ? new Color(.5f,.55f,.63f,.45f) : (hover || active) ? Gold : Accent;
                 Color fill = skin ? new Color(.19f,.24f,.36f) : new Color(.86f,.91f,1f);
                 if (available && hover) fill = skin ? new Color(.29f,.36f,.54f) : new Color(.76f,.86f,1f);
-                GUI.DrawTexture(circle, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 1f, rim, 0f, 21f);
-                var inner = new Rect(circle.x+1.5f,circle.y+1.5f,39,39);
-                GUI.DrawTexture(inner, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 1f, fill, 0f, 19.5f);
+                GUI.DrawTexture(square, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 1f, rim, 0f, 6f);
+                var inner = new Rect(square.x+1.5f,square.y+1.5f,39,39);
+                GUI.DrawTexture(inner, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 1f, fill, 0f, 4.5f);
                 var label = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter,
                     fontSize = 12, padding = new RectOffset(), normal = { textColor = rim } };
-                GUI.Label(circle, caption, label);
+                GUI.Label(square, caption, label);
             }
             if (hover) shortcutHint = tip;
-            if (hover && available) EditorGUIUtility.AddCursorRect(circle, MouseCursor.Link);
+            if (hover && available) EditorGUIUtility.AddCursorRect(square, MouseCursor.Link);
             using (new EditorGUI.DisabledScope(!available || (!hover && Event.current.type == EventType.MouseDown)))
             {
-                return GUI.Button(circle, new GUIContent("", tip), GUIStyle.none) && available && hover;
+                return GUI.Button(square, new GUIContent("", tip), GUIStyle.none) && available && hover;
             }
         }
 
@@ -518,14 +518,14 @@ namespace BeiJiangTools.Workbench
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                GUILayout.Label("快捷操作", new GUIStyle(sectionStyle) { normal = { textColor = Accent } });
+                GUILayout.Label("快捷功能", new GUIStyle(sectionStyle) { normal = { textColor = Accent } });
                 shortcutHint = null;
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     GUILayout.FlexibleSpace();
                     DrawHeadShortcut();
                     GUILayout.Space(4);
-                    if (RoundShortcut("开关", "为选中部件创建 MA 独立开关，并加入图标拍摄",
+                    if (SquareShortcut("开关", "为选中部件创建 MA 独立开关，并加入图标拍摄",
                         SingleToggleAction != null && Selection.gameObjects.Length>0 &&
                         !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling))
                     {
@@ -546,14 +546,14 @@ namespace BeiJiangTools.Workbench
                     bool canAttach = EyeSwitchAction != null && eyeTarget && Selection.gameObjects.Length == 1 &&
                         !EditorUtility.IsPersistent(eyeTarget) && eyeTarget.scene.IsValid() &&
                         !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling;
-                    if (RoundShortcut("眼睛", "眼睛材质切换器 · 挂载到层级中选中的单个物体", canAttach))
+                    if (SquareShortcut("眼睛", "眼睛材质切换器 · 挂载到层级中选中的单个物体", canAttach))
                     {
                         ShowNotification(new GUIContent(EyeSwitchAction()));
                         Repaint();
                         GUIUtility.ExitGUI();
                     }
                     GUILayout.Space(4);
-                    if (RoundShortcut(editing ? "完成" : "排序", editing ? "完成排序" : "拖动工具调整顺序和分类", active: editing))
+                    if (SquareShortcut(editing ? "完成" : "排序", editing ? "完成排序" : "拖动工具调整顺序和分类", active: editing))
                     {
                         editing = !editing;
                         sidebarScroll = Vector2.zero;
