@@ -269,6 +269,7 @@ namespace BeiJiangTools.Workbench
             if (Event.current.type == EventType.MouseMove) Repaint();
             EnsureStyles();
             InitLayout();
+            if (!checkingUpdate && EditorApplication.timeSinceStartup - lastUpdateCheck > 1800) CheckUpdate(false);
             if (attached == null) attached = new HashSet<BeiJiangToolModule>();
             if (scrollByTool == null) scrollByTool = new Dictionary<string, Vector2>(StringComparer.Ordinal);
 
@@ -355,6 +356,147 @@ namespace BeiJiangTools.Workbench
             finally { GUI.backgroundColor = previous; }
         }
 
+        // Updates are staged outside Assets and Packages before replacing the embedded VPM package.
+        private const string UpdateId = "com.beijiangx.workbench";
+        private const string UpdateRoot = "https://raw.githubusercontent.com/beijiangx/BeiJiangWorkbench/main/";
+        [NonSerialized] private string latestVersion;
+        [NonSerialized] private string updateHash;
+        [NonSerialized] private bool checkingUpdate;
+        [NonSerialized] private double lastUpdateCheck = -10000;
+        private string InstalledVersion => UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "";
+        private async void CheckUpdate(bool manual)
+        {
+            if (checkingUpdate) return;
+            checkingUpdate = true;
+            lastUpdateCheck = EditorApplication.timeSinceStartup;
+            try
+            {
+                string json = await DownloadUpdateText(UpdateRoot + "index.json");
+                var matches = System.Text.RegularExpressions.Regex.Matches(json, @"""version""\s*:\s*""(\d+\.\d+\.\d+)""");
+                Version best = null;
+                string hash = null;
+                foreach (System.Text.RegularExpressions.Match m in matches)
+                {
+                    string v = m.Groups[1].Value;
+                    var url = UpdateRoot + "dist/" + UpdateId + "-" + v + ".zip";
+                    int at = json.IndexOf(url, m.Index, StringComparison.Ordinal);
+                    if (at < 0) continue;
+                    var h = System.Text.RegularExpressions.Regex.Match(json.Substring(at + url.Length), @"""zipSHA256""\s*:\s*""([a-fA-F0-9]{64})""");
+                    if (!h.Success || h.Index > 200) continue;
+                    if (Version.TryParse(v, out var ver) && (best == null || ver > best)) { best = ver; hash = h.Groups[1].Value; }
+                }
+                if (best == null) throw new Exception("无法解析更新索引");
+                latestVersion = best.ToString(); updateHash = hash;
+                if (manual && (!Version.TryParse(InstalledVersion, out var current) || best <= current))
+                    ShowNotification(new GUIContent("当前已是最新版本"));
+            }
+            catch (Exception ex) { if (manual) EditorUtility.DisplayDialog("检查更新失败", ex.Message, "确定"); }
+            finally { checkingUpdate = false; Repaint(); }
+        }
+        private static async System.Threading.Tasks.Task<string> DownloadUpdateText(string url)
+        {
+            using (var request = UnityEngine.Networking.UnityWebRequest.Get(url))
+            {
+                request.timeout = 30;
+                var operation = request.SendWebRequest();
+                while (!operation.isDone) await System.Threading.Tasks.Task.Delay(100);
+                if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success) throw new Exception(request.error);
+                return request.downloadHandler.text;
+            }
+        }
+        private bool HasUpdate => Version.TryParse(latestVersion, out var latest) && Version.TryParse(InstalledVersion, out var current) && latest > current;
+        private static string UpdateBackupRoot => System.IO.Path.GetFullPath("Library/BeiJiangWorkbenchUpdates");
+        private static string EmbeddedPackage => System.IO.Path.GetFullPath("Packages/" + UpdateId);
+        private async void InstallUpdate()
+        {
+            if (checkingUpdate || !HasUpdate || EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
+            string version = latestVersion, hash = updateHash;
+            if (!EditorUtility.DisplayDialog("更新北酱工作台", "更新至 " + version + "？将备份旧版本并触发 Unity 重新编译。", "更新", "取消")) return;
+            checkingUpdate = true;
+            string stage = System.IO.Path.Combine(UpdateBackupRoot, "stage-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                if (!System.IO.Directory.Exists(EmbeddedPackage)) throw new Exception("当前不是 VPM 嵌入式安装，请使用 ALCOM 更新。");
+                System.IO.Directory.CreateDirectory(stage);
+                byte[] bytes;
+                using (var request = UnityEngine.Networking.UnityWebRequest.Get(UpdateRoot + "dist/" + UpdateId + "-" + version + ".zip"))
+                {
+                    request.timeout = 120;
+                    var op = request.SendWebRequest();
+                    while (!op.isDone) await System.Threading.Tasks.Task.Delay(100);
+                    if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success) throw new Exception(request.error);
+                    bytes = request.downloadHandler.data;
+                }
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    if (!string.Equals(BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", ""), hash, StringComparison.OrdinalIgnoreCase))
+                        throw new Exception("安装包 SHA256 校验失败");
+                using (var stream = new System.IO.MemoryStream(bytes))
+                using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read))
+                {
+                    foreach (var entry in zip.Entries)
+                    {
+                        string dest = System.IO.Path.GetFullPath(System.IO.Path.Combine(stage, entry.FullName));
+                        if (!dest.StartsWith(stage + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new Exception("安装包路径无效");
+                        if (string.IsNullOrEmpty(entry.Name)) { System.IO.Directory.CreateDirectory(dest); continue; }
+                        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(dest));
+                        using (var input = entry.Open())
+                        using (var output = System.IO.File.Create(dest)) input.CopyTo(output);
+                    }
+                }
+                var manifest = System.IO.Path.Combine(stage, "package.json");
+                if (!System.IO.File.Exists(manifest)) throw new Exception("安装包缺少 package.json");
+                var meta = JsonUtility.FromJson<UpdatePackageMeta>(System.IO.File.ReadAllText(manifest));
+                if (meta.name != UpdateId || meta.version != version) throw new Exception("安装包版本或名称不匹配");
+                if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) throw new Exception("Unity 正忙，请稍后重试");
+                ReplaceEmbedded(stage, version);
+            }
+            catch (Exception ex) { EditorUtility.DisplayDialog("更新失败", ex.Message, "确定"); }
+            finally { checkingUpdate = false; if (System.IO.Directory.Exists(stage)) System.IO.Directory.Delete(stage,true); Repaint(); }
+        }
+        [Serializable] private class UpdatePackageMeta { public string name; public string version; }
+        private static void ReplaceEmbedded(string stage, string version)
+        {
+            string vpm = System.IO.Path.GetFullPath("Packages/vpm-manifest.json");
+            if (!System.IO.File.Exists(vpm)) throw new Exception("找不到 VPM 版本记录，已取消安装");
+            string oldManifest = System.IO.File.ReadAllText(vpm);
+            string pattern = @"(""" + System.Text.RegularExpressions.Regex.Escape(UpdateId) + @"""\s*:\s*\{\s*""version""\s*:\s*"")[^""]+("")";
+            string next = System.Text.RegularExpressions.Regex.Replace(oldManifest, pattern, m => m.Groups[1].Value + version + m.Groups[2].Value);
+            if (next == oldManifest) throw new Exception("无法安全更新 VPM 版本记录，已取消安装");
+            string backup = System.IO.Path.Combine(UpdateBackupRoot, "backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+            System.IO.Directory.CreateDirectory(backup);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(backup,"vpm-manifest.json"), oldManifest);
+            string old = System.IO.Path.Combine(backup, UpdateId);
+            AssetDatabase.DisallowAutoRefresh();
+            try
+            {
+                System.IO.Directory.Move(EmbeddedPackage, old);
+                try
+                {
+                    System.IO.Directory.Move(stage, EmbeddedPackage);
+                    System.IO.File.WriteAllText(vpm, next);
+                }
+                catch
+                {
+                    if (System.IO.Directory.Exists(EmbeddedPackage)) System.IO.Directory.Delete(EmbeddedPackage,true);
+                    System.IO.Directory.Move(old, EmbeddedPackage);
+                    System.IO.File.WriteAllText(vpm, oldManifest);
+                    throw;
+                }
+            }
+            finally { AssetDatabase.AllowAutoRefresh(); }
+            UnityEditor.PackageManager.Client.Resolve();
+            AssetDatabase.Refresh();
+        }
+        private void UpdateMenu()
+        {
+            var menu = new GenericMenu();
+            menu.AddItem(new GUIContent("检查更新"), false, () => CheckUpdate(true));
+            if (HasUpdate) menu.AddItem(new GUIContent("安装 " + latestVersion), false, InstallUpdate);
+            else menu.AddDisabledItem(new GUIContent("暂无可安装更新"));
+            menu.AddItem(new GUIContent("打开版本备份目录"), false, () => { System.IO.Directory.CreateDirectory(UpdateBackupRoot); EditorUtility.RevealInFinder(UpdateBackupRoot); });
+            menu.ShowAsContext();
+        }
+
         private void DrawHeader(BeiJiangToolModule module)
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -373,6 +515,7 @@ namespace BeiJiangTools.Workbench
                     HeaderLink(new Rect(header.x+140, header.y+24,66,20), "BOOTH", "访问北酱的 BOOTH 商店", "https://akbj.booth.pm", new Color(.98f,.48f,.48f));
                     GUI.Label(new Rect(header.x, header.y+46,header.width,16), "Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
                         { normal = { textColor = Accent } });
+                    if (GUI.Button(new Rect(header.x+220,header.y+45,100,18), checkingUpdate ? "检查中…" : HasUpdate ? "更新 " + latestVersion : "检查更新", EditorStyles.miniButton)) UpdateMenu();
                     GUILayout.FlexibleSpace();
 
                 }
