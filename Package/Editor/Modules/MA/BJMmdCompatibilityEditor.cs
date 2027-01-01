@@ -173,7 +173,7 @@ namespace BeiJiangTools.Expressions
                 parameters.parameters.Add(new ParameterConfig { nameOrPrefix = p, syncType = ParameterSyncType.Bool, defaultValue = 0,
                     hasExplicitDefaultValue = true, saved = tool.saved, localOnly = !tool.synced, internalParameter = false });
             });
-            InPhase(BuildPhase.Optimizing).AfterPlugin("nadena.dev.modular-avatar").Run("生成最终 FX 层控制", ctx =>
+            InPhase(BuildPhase.Resolving).BeforePlugin("nadena.dev.modular-avatar").Run("生成原始 FX 层控制", ctx =>
             {
                 var avatar = ctx.AvatarRootObject;
                 var tool = Find(avatar);
@@ -181,19 +181,36 @@ namespace BeiJiangTools.Expressions
                 var descriptor = avatar.GetComponent<VRCAvatarDescriptor>();
                 var original = BJMmdUI.FX(avatar);
                 if (!original) throw new Exception("MMD 兼容需要有效的 FX AnimatorController");
-                var layers = original.layers;
-                var selected = new HashSet<int>();
+                var sources = new List<(AnimatorController controller, ModularAvatarMergeAnimator merge)> { (original, null) };
+                foreach (var merge in avatar.GetComponentsInChildren<ModularAvatarMergeAnimator>(true))
+                    if (merge.enabled && merge.gameObject.activeInHierarchy && merge.layerType == VRCAvatarDescriptor.AnimLayerType.FX && merge.animator is AnimatorController ac)
+                        sources.Add((ac, merge));
                 foreach (var name in tool.layers)
+                    if (sources.Sum(s => s.controller.layers.Count(l => l.name == name)) != 1)
+                        throw new Exception("MMD 无法唯一定位 FX 层：" + name);
+                foreach (var source in sources)
                 {
-                    var matches = Enumerable.Range(0, layers.Length).Where(i => layers[i].name == name).ToArray();
-                    if (matches.Length != 1) throw new Exception("MMD 无法唯一定位 FX 层：" + name);
-                    selected.Add(matches[0]);
+                    var layers = source.controller.layers;
+                    var selected = new HashSet<int>(Enumerable.Range(0, layers.Length).Where(i =>
+                        tool.layers.Contains(layers[i].name) || (tool.autoExpressions && BJMmdUI.IsExpression(layers[i].name))));
+                    if (selected.Count == 0) continue;
+                    if (source.merge == null && selected.Contains(0)) throw new Exception("MMD 无法屏蔽原始 FX 第0层");
+                    Debug.Log("北酱 MMD：合并前 " + source.controller.name + " / " + string.Join(", ", selected.Select(i => i + ": " + layers[i].name)));
+                    var fx = AddControl(ctx, source.controller, tool, selected);
+                    if (source.merge != null) source.merge.animator = fx;
+                    else
+                    {
+                        var playable = descriptor.baseAnimationLayers;
+                        for (int i = 0; i < playable.Length; i++) if (playable[i].type == VRCAvatarDescriptor.AnimLayerType.FX)
+                        { playable[i].animatorController = fx; playable[i].isDefault = false; }
+                        descriptor.baseAnimationLayers = playable;
+                    }
                 }
-                if (tool.autoExpressions)
-                    for (int i = 0; i < layers.Length; i++) if (BJMmdUI.IsExpression(layers[i].name)) selected.Add(i);
-                Debug.Log("北酱 MMD：参数 " + tool.parameter + "，屏蔽层：" + string.Join(", ", selected.Select(i => i + ": " + layers[i].name)));
-                if (selected.Count == 0) Debug.LogWarning("北酱 MMD：没有匹配到任何表情层");
-                if (selected.Contains(0)) throw new Exception("MMD 无法屏蔽 FX 基础层（第 0 层），请取消选择");
+                Object.DestroyImmediate(tool);
+            });
+        }
+        private static AnimatorController AddControl(BuildContext ctx, AnimatorController original, BJMmdCompatibility tool, HashSet<int> selected)
+        {
                 if (original.parameters.Any(p => p.name == tool.parameter && p.type != AnimatorControllerParameterType.Bool))
                     throw new Exception("MMD 参数类型冲突：" + tool.parameter);
                 var fx = Object.Instantiate(original);
@@ -207,9 +224,10 @@ namespace BeiJiangTools.Expressions
                 ctx.AssetSaver.SaveAsset(normal); ctx.AssetSaver.SaveAsset(mmd);
                 normal.writeDefaultValues = false; mmd.writeDefaultValues = false;
                 machine.defaultState = normal;
-                var empty = new AnimationClip { name = "BJ MMD Empty" };
-                ctx.AssetSaver.SaveAsset(empty);
-                normal.motion = empty; mmd.motion = empty;
+                var empty = new AnimationClip { name = "BJ MMD Normal" };
+                var emptyMmd = new AnimationClip { name = "BJ MMD On" };
+                ctx.AssetSaver.SaveAsset(empty); ctx.AssetSaver.SaveAsset(emptyMmd);
+                normal.motion = empty; mmd.motion = emptyMmd;
                 foreach (int i in selected)
                 {
                     var off = mmd.AddStateMachineBehaviour<VRCAnimatorLayerControl>();
@@ -218,7 +236,7 @@ namespace BeiJiangTools.Expressions
                     ctx.AssetSaver.SaveAsset(off);
                     var on = normal.AddStateMachineBehaviour<VRCAnimatorLayerControl>();
                     on.playable = VRCAnimatorLayerControl.BlendableLayer.FX;
-                    on.layer = i; on.goalWeight = layers[i].defaultWeight; on.blendDuration = 0;
+                    on.layer = i; on.goalWeight = 1; on.blendDuration = 0;
                     ctx.AssetSaver.SaveAsset(on);
                 }
                 var enter = normal.AddTransition(mmd); enter.hasExitTime = false; enter.duration = 0;
@@ -226,12 +244,7 @@ namespace BeiJiangTools.Expressions
                 var exit = mmd.AddTransition(normal); exit.hasExitTime = false; exit.duration = 0;
                 exit.AddCondition(AnimatorConditionMode.IfNot, 0, tool.parameter); ctx.AssetSaver.SaveAsset(exit);
                 fx.AddLayer(new AnimatorControllerLayer { name = "BJ MMD 控制", stateMachine = machine, defaultWeight = 1 });
-                var playable = descriptor.baseAnimationLayers;
-                for (int i = 0; i < playable.Length; i++) if (playable[i].type == VRCAvatarDescriptor.AnimLayerType.FX)
-                { playable[i].animatorController = fx; playable[i].isDefault = false; }
-                descriptor.baseAnimationLayers = playable;
-                Object.DestroyImmediate(tool);
-            });
+                return fx;
         }
         private static BJMmdCompatibility Find(GameObject avatar)
         {
