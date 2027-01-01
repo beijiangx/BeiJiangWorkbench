@@ -343,13 +343,13 @@ namespace BeiJiangTools.Workbench
             }
         }
 
-        private void HeaderLink(string title, string tip, string url, Color tint)
+        private void HeaderLink(Rect rect, string title, string tip, string url, Color tint)
         {
             Color previous = GUI.backgroundColor;
             try
             {
                 GUI.backgroundColor = Color.Lerp(Color.white, tint, .48f);
-                if (GUILayout.Button(new GUIContent(title, tip), EditorStyles.miniButton, GUILayout.Width(66), GUILayout.Height(22)))
+                if (GUI.Button(rect, new GUIContent(title, tip), EditorStyles.miniButton))
                     Application.OpenURL(url);
             }
             finally { GUI.backgroundColor = previous; }
@@ -366,22 +366,13 @@ namespace BeiJiangTools.Workbench
                     if (portrait != null)
                         GUI.DrawTexture(face, portrait, ScaleMode.ScaleToFit, true, 1f, Color.white, 0f, 28f);
                     GUILayout.Space(7);
-                    using (new EditorGUILayout.VerticalScope())
-                    {
-                        GUILayout.Space(3);
-                        GUILayout.Label("北酱工作台", new GUIStyle(headingStyle) { fixedHeight = 23 });
-                        using (new EditorGUILayout.HorizontalScope())
-                        {
-                            HeaderLink("Bilibili", "访问北酱的 B 站主页", "https://space.bilibili.com/8427847", new Color(.98f,.48f,.68f));
-                            GUILayout.Space(4);
-                            HeaderLink("GitHub", "查看插件发布页面", "https://beijiangx.github.io/BeiJiangWorkbench/", new Color(.53f,.65f,.94f));
-                            GUILayout.Space(4);
-                            HeaderLink("BOOTH", "访问北酱的 BOOTH 商店", "https://akbj.booth.pm", new Color(.98f,.48f,.48f));
-                            GUILayout.FlexibleSpace();
-                        }
-                        GUILayout.Label("Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
-                            { normal = { textColor = Accent } });
-                    }
+                    Rect header = GUILayoutUtility.GetRect(224, 66, GUILayout.ExpandWidth(true), GUILayout.Height(66));
+                    GUI.Label(new Rect(header.x, header.y, header.width, 23), "北酱工作台", headingStyle);
+                    HeaderLink(new Rect(header.x, header.y+24,66,20), "Bilibili", "访问北酱的 B 站主页", "https://space.bilibili.com/8427847", new Color(.98f,.48f,.68f));
+                    HeaderLink(new Rect(header.x+70, header.y+24,66,20), "GitHub", "查看插件发布页面", "https://beijiangx.github.io/BeiJiangWorkbench/", new Color(.53f,.65f,.94f));
+                    HeaderLink(new Rect(header.x+140, header.y+24,66,20), "BOOTH", "访问北酱的 BOOTH 商店", "https://akbj.booth.pm", new Color(.98f,.48f,.48f));
+                    GUI.Label(new Rect(header.x, header.y+46,header.width,16), "Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
+                        { normal = { textColor = Accent } });
                     GUILayout.FlexibleSpace();
 
                 }
