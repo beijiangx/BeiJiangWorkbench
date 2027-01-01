@@ -40,20 +40,18 @@ public partial class MAMutualSwitchModule
     {
         if (!iconRoot) return Array.Empty<ModularAvatarMenuItem>();
         return iconRoot.GetComponentsInChildren<ModularAvatarMenuItem>(true)
-            .Where(m => m.transform.parent && m.transform.parent.parent == iconRoot.transform &&
+            .Where(m => m.transform.parent && (m.transform.parent.parent == iconRoot.transform || (m.transform.parent.parent && m.transform.parent.parent.parent == iconRoot.transform && m.transform.parent.parent.name == "__BJ_AccessoryMenus")) &&
                 m.Control != null && m.Control.type == VRCExpressionsMenu.Control.ControlType.Toggle &&
                 m.GetComponent<ModularAvatarObjectToggle>()).ToArray();
     }
 
-    private GameObject GetSlot(ModularAvatarMenuItem item)
+    private GameObject[] GetTargets(ModularAvatarMenuItem item)
     {
-        var toggle = item.GetComponent<ModularAvatarObjectToggle>();
-        var enabled = toggle.Objects.Where(o => o.Active).ToArray();
-        if (enabled.Length != 1) throw new InvalidOperationException("需要恰好一个开启目标");
-        GameObject slot = enabled[0].Object.Get(toggle);
-        if (!slot || slot.transform.parent != iconRoot.transform || slot.transform == item.transform.parent)
-            throw new InvalidOperationException("目标引用无效或不在当前互斥组内");
-        return slot;
+        var toggle=item.GetComponent<ModularAvatarObjectToggle>();
+        var targets=toggle.Objects.Where(o=>o.Active).Select(o=>o.Object.Get(toggle)).Distinct().ToArray();
+        if(targets.Length==0 || targets.Any(g=>!g || g==iconRoot || !g.transform.IsChildOf(iconRoot.transform)))
+            throw new InvalidOperationException("开启目标无效或不在当前互斥组内");
+        return targets.Where(g=>!targets.Any(p=>p!=g && g.transform.IsChildOf(p.transform))).ToArray();
     }
 
     private void DrawCameraPreview()
@@ -89,7 +87,7 @@ public partial class MAMutualSwitchModule
             previewError=null;
             try
             {
-                shot=RenderIcon(GetSlot(item));
+                shot=RenderIcon(GetTargets(item));
                 if (!shot) previewError="该槽位没有可拍摄的网格";
             }
             catch(Exception ex) { previewError=ex.Message; }
@@ -182,10 +180,10 @@ public partial class MAMutualSwitchModule
         return ti && ti.userData==GeneratedTag;
     }
 
-    private void CaptureIcons()
+    private void CaptureIcons(ModularAvatarMenuItem[] only = null)
     {
         iconReport = "";
-        var items = MenuItems();
+        var items = only ?? MenuItems();
         if (items.Length == 0) { iconReport = "未找到生成器的菜单项，请拖入总父级，不要选择菜单子物体或 Avatar 根节点。"; return; }
         int count = 0, existing = 0, skipped = 0, overwritten = 0;
         string folder=ModelFolder();
@@ -202,14 +200,14 @@ public partial class MAMutualSwitchModule
                 if (iconMode == WriteMode.MissingOnly && item.Control.icon) { existing++; continue; }
                 try
                 {
-                    GameObject slot = GetSlot(item);
-                    var tex = RenderIcon(slot);
+                    var targets = GetTargets(item);
+                    var tex = RenderIcon(targets);
                     if (!tex) throw new InvalidOperationException("没有可截图的网格或材质");
                     string path;
                     try
                     {
                         EnsureIconFolder(folder);
-                        string name = System.Text.RegularExpressions.Regex.Replace(slot.name, @"[^\p{L}\p{N}_-]", "_");
+                        string name = System.Text.RegularExpressions.Regex.Replace(targets[0].name, @"[^\p{L}\p{N}_-]", "_");
                         if (name.Length > 60) name = name.Substring(0,60);
                         string oldPath=item.Control.icon ? AssetDatabase.GetAssetPath(item.Control.icon) : "";
                         bool reuse=iconMode==WriteMode.Overwrite && !shared.Contains(item.Control.icon) && CanOverwrite(oldPath,folder);
@@ -262,11 +260,11 @@ public partial class MAMutualSwitchModule
             (skipped>0 ? "详情见 Console。" : "")+" Ctrl+Z 仅撤销绑定，不恢复 PNG。";
     }
 
-    private Texture2D RenderIcon(GameObject slot)
+    private Texture2D RenderIcon(GameObject[] slots)
     {
         var baked = new List<Mesh>();
         var parts = new List<(Mesh mesh, Matrix4x4 matrix, Material material, int index)>();
-        var avatar = slot.GetComponentInParent<VRCAvatarDescriptor>(true);
+        var avatar = slots[0].GetComponentInParent<VRCAvatarDescriptor>(true);
         Quaternion orbit = (avatar ? avatar.transform.rotation : iconRoot.transform.rotation) *
             Quaternion.Euler(0,iconYaw,0) * Quaternion.Euler(iconElevation,180,0);
         Quaternion inverse = Quaternion.Inverse(orbit);
@@ -274,6 +272,7 @@ public partial class MAMutualSwitchModule
         bool first = true;
         try
         {
+            foreach (var slot in slots)
             foreach (var renderer in slot.GetComponentsInChildren<Renderer>(true))
             {
                 if (!renderer.enabled || renderer.forceRenderingOff) continue;
