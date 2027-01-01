@@ -32,17 +32,32 @@ namespace BeiJiangTools.Expressions
         {
             const int size = 256;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            tex.name = "BJ MMD Dance Icon";
+            tex.name = "BJ MMD Wink Icon";
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.filterMode = FilterMode.Bilinear;
             var lines = new Vector4[] {
-                new Vector4(111,163,94,119), new Vector4(94,119,125,89),
-                new Vector4(125,89,169,91), new Vector4(169,91,185,48),
-                new Vector4(94,119,67,79), new Vector4(67,79,44,47),
-                new Vector4(107,153,65,143), new Vector4(65,143,39,175),
-                new Vector4(107,153,151,175), new Vector4(151,175,166,204),
-                new Vector4(207,133,207,190), new Vector4(207,190,235,180),
-                new Vector4(207,178,235,168)
+                new Vector4(148,163,170,174),
+                new Vector4(170,174,148,185),
+                new Vector4(103,137,114,129),
+                new Vector4(114,129,128,126),
+                new Vector4(128,126,142,129),
+                new Vector4(142,129,153,137),
+                new Vector4(49,25,49,70),
+                new Vector4(49,70,68,45),
+                new Vector4(68,45,87,70),
+                new Vector4(87,70,87,25),
+                new Vector4(108,25,108,70),
+                new Vector4(108,70,127,45),
+                new Vector4(127,45,146,70),
+                new Vector4(146,70,146,25),
+                new Vector4(168,25,168,70),
+                new Vector4(168,70,184,70),
+                new Vector4(184,70,198,64),
+                new Vector4(198,64,205,53),
+                new Vector4(205,53,205,42),
+                new Vector4(205,42,198,31),
+                new Vector4(198,31,184,25),
+                new Vector4(184,25,168,25),
             };
             float Segment(Vector2 p, Vector4 l)
             {
@@ -54,9 +69,9 @@ namespace BeiJiangTools.Expressions
             for (int y=0;y<size;y++) for (int x=0;x<size;x++)
             {
                 var p = new Vector2(x+.5f,y+.5f);
-                float d = Mathf.Abs(Vector2.Distance(p,new Vector2(120,192))-18);
+                float d = Mathf.Abs(Vector2.Distance(p,new Vector2(128,164))-70);
                 foreach(var l in lines) d = Mathf.Min(d,Segment(p,l));
-                d = Mathf.Min(d, Mathf.Abs(Vector2.Distance(p,new Vector2(196,131))-11));
+                d = Mathf.Min(d, Segment(p,new Vector4(100,169,100,181)));
                 var pixel = color;
                 pixel.a *= Mathf.Clamp01(5.5f-d);
                 pixels[y*size+x] = pixel;
