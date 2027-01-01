@@ -25,10 +25,39 @@ namespace BeiJiangTools.Workbench
         public static void Open()
         {
             var window = GetWindow<BeiJiangWorkbench>("北酱工作台");
+            if (window.compact) window.ToggleCompact();
             window.minSize = new Vector2(810, 590);
             window.Show();
         }
 
+        private static List<BeiJiangToolModule> retainedModules;
+        private static GameObject retainedAvatar;
+        private static string retainedActiveId;
+        private static string retainedSearch;
+        private static Vector2 retainedSidebar, retainedPage;
+        private static Dictionary<string, Vector2> retainedScroll;
+        [NonSerialized] private bool compact;
+        [NonSerialized] private Rect expandedPosition;
+        private void ToggleCompact()
+        {
+            if (!compact)
+            {
+                expandedPosition = position;
+                compact = true;
+                minSize = new Vector2(180, 48);
+                maxSize = new Vector2(180, 48);
+                position = new Rect(expandedPosition.x, expandedPosition.y, 180, 48);
+            }
+            else
+            {
+                var anchor = position.position;
+                compact = false;
+                maxSize = new Vector2(10000, 10000);
+                minSize = new Vector2(810, 590);
+                position = new Rect(anchor, new Vector2(Mathf.Max(810, expandedPosition.width), Mathf.Max(590, expandedPosition.height)));
+            }
+            Repaint();
+        }
         private const string WindowStateKey = "BeiJiang.Workbench.WindowState.v1";
         [NonSerialized] private GameObject[] sceneAvatars;
         private void InvalidateAvatars() { sceneAvatars = null; Repaint(); }
@@ -41,11 +70,20 @@ namespace BeiJiangTools.Workbench
                 try { EditorJsonUtility.FromJsonOverwrite(saved, this); }
                 catch (Exception ex) { Debug.LogWarning("北酱工作台：恢复窗口设置失败：" + ex.Message); }
             }
+            if (retainedModules != null)
+            {
+                modules = retainedModules;
+                sharedAvatar = retainedAvatar;
+                activeId = retainedActiveId;
+                search = retainedSearch;
+                sidebarScroll = retainedSidebar;
+                pageScroll = retainedPage;
+            }
             wantsMouseMove = true;
             if (modules == null) modules = new List<BeiJiangToolModule>();
             modules.RemoveAll(x => x == null);
             attached = new HashSet<BeiJiangToolModule>();
-            scrollByTool = new Dictionary<string, Vector2>(StringComparer.Ordinal);
+            scrollByTool = retainedScroll ?? new Dictionary<string, Vector2>(StringComparer.Ordinal);
             Selection.selectionChanged += Repaint;
             EditorApplication.hierarchyChanged += InvalidateAvatars;
             EditorApplication.projectChanged += Repaint;
@@ -77,6 +115,13 @@ namespace BeiJiangTools.Workbench
                 foreach (var tool in attached.ToArray()) tool.Detach();
                 attached.Clear();
             }
+            retainedModules = modules;
+            retainedAvatar = sharedAvatar;
+            retainedActiveId = activeId;
+            retainedSearch = search;
+            retainedSidebar = sidebarScroll;
+            retainedPage = pageScroll;
+            retainedScroll = scrollByTool;
             try { SessionState.SetString(WindowStateKey, EditorJsonUtility.ToJson(this)); }
             catch (Exception ex) { Debug.LogWarning("北酱工作台：保存窗口设置失败：" + ex.Message); }
         }
@@ -277,6 +322,12 @@ namespace BeiJiangTools.Workbench
 
         private void OnGUI()
         {
+            if (compact)
+            {
+                GUILayout.Space(5);
+                if (GUILayout.Button("北酱工作台  ·  展开", GUILayout.Height(32))) { ToggleCompact(); GUIUtility.ExitGUI(); }
+                return;
+            }
             if (Event.current.type == EventType.MouseMove) Repaint();
             EnsureStyles();
             InitLayout();
@@ -577,6 +628,7 @@ namespace BeiJiangTools.Workbench
                     GUI.Label(new Rect(header.x, header.y+45,header.width,13), "Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
                         { fixedHeight = 0, alignment = TextAnchor.UpperLeft, padding = new RectOffset(0,0,0,0), normal = { textColor = Accent } });
                     if (GUI.Button(new Rect(header.x+210,header.y+26,100,20), checkingUpdate ? "检查中…" : HasUpdate ? "更新 " + latestVersion : "检查更新", EditorStyles.miniButton)) CheckUpdate(true);
+                    if (GUI.Button(new Rect(header.xMax-70, header.y, 70, 23), "收起 ▾", EditorStyles.miniButton)) { ToggleCompact(); GUIUtility.ExitGUI(); }
                     GUILayout.FlexibleSpace();
 
                 }
