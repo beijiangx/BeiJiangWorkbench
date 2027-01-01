@@ -582,6 +582,7 @@ namespace BeiJiangTools.Expressions
             }
         }
 
+        private bool mmdExpanded;
         public override void DrawGUI()
         {
             if (Event.current.type == EventType.Layout && switching)
@@ -603,6 +604,9 @@ namespace BeiJiangTools.Expressions
             DrawProfileLoader();
             }
             if (!avatar || EditorUtility.IsPersistent(avatar)) { EditorGUILayout.HelpBox("先在 Hierarchy 中选择带 VRC Avatar Descriptor 的场景模型。", MessageType.Warning); return; }
+
+            mmdExpanded = EditorGUILayout.Foldout(mmdExpanded, "MMD 表情兼容", true);
+            if (mmdExpanded) BJMmdUI.Draw(avatar, profile ? Face() : newFace);
 
             if (BJFaceUI.ActionButton("打开独立捏脸窗口",1)) BJFaceWindow.OpenFor(profile ? Face() : newFace, profile);
             if (!profile)
