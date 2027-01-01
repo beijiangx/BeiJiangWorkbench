@@ -2,6 +2,8 @@
 
 using BeiJiangTools.Workbench;
 using System.Collections.Generic;
+using System.Linq;
+using System;
 using UnityEngine;
 using UnityEditor;
 
@@ -54,8 +56,13 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
     // 窗口 UI
     // =========================
 
+    [SerializeField] private bool editExisting;
+    [SerializeField] private GameObject editRoot;
+    [SerializeField] private int addCount = 1;
     public override void DrawGUI()
     {
+        editExisting = GUILayout.Toolbar(editExisting ? 1 : 0, new[] { "新建互斥开关", "编辑已有开关" }) == 1;
+        if (editExisting) { DrawExisting(); DrawIconTools(); return; }
         EditorGUILayout.Space(8);
 
         EditorGUILayout.LabelField(
@@ -173,6 +180,137 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
     // =========================
     // 应用名称预设
     // =========================
+
+    private bool ReadExisting(out ModularAvatarMenuItem[] items, out GameObject[] slots, out string error)
+    {
+        items = Array.Empty<ModularAvatarMenuItem>(); slots = Array.Empty<GameObject>(); error = "";
+        if (!editRoot || EditorUtility.IsPersistent(editRoot) || !editRoot.GetComponentInParent<VRCAvatarDescriptor>(true))
+        { error = "请选择 Avatar 内的互斥组总父级。"; return false; }
+        var groups = editRoot.GetComponentsInChildren<ModularAvatarMenuItem>(true)
+            .Where(m => m.transform.parent == editRoot.transform && m.Control != null &&
+                m.Control.type == VRCExpressionsMenu.Control.ControlType.SubMenu && m.MenuSource == SubmenuSource.Children &&
+                m.GetComponent<ModularAvatarMenuInstaller>()).ToArray();
+        if (groups.Length != 1) { error = "需要唯一的生成器菜单父级。"; return false; }
+        var group = groups[0];
+        items = group.GetComponentsInChildren<ModularAvatarMenuItem>(true).Where(m => m.transform.parent == group.transform).ToArray();
+        if (items.Length == 0 || items.Length != group.transform.childCount) { error = "菜单结构不完整。"; return false; }
+        var found = new List<GameObject>();
+        string parameter = items[0].Control?.parameter?.name;
+        foreach (var item in items)
+        {
+            var t = item.GetComponent<ModularAvatarObjectToggle>();
+            if (!t || item.Control == null || item.Control.type != VRCExpressionsMenu.Control.ControlType.Toggle ||
+                !item.automaticValue || string.IsNullOrWhiteSpace(parameter) || item.Control.parameter?.name != parameter ||
+                t.Objects == null || t.Objects.Count(o => o.Active) != 1)
+            { error = "存在非标准互斥菜单项，已停止编辑以保护原结构。"; return false; }
+            var slot = t.Objects.First(o => o.Active).Object.Get(t);
+            if (!slot || slot.transform.parent != editRoot.transform || slot == group.gameObject || found.Contains(slot))
+            { error = "开启目标无效或重复。"; return false; }
+            found.Add(slot);
+        }
+        slots = found.ToArray();
+        foreach (var item in items)
+        {
+            var t = item.GetComponent<ModularAvatarObjectToggle>();
+            var refs = t.Objects.Select(o => o.Object.Get(t)).ToArray();
+            if (refs.Length != found.Count || refs.Distinct().Count() != found.Count || refs.Any(o => !found.Contains(o)))
+            { error = "检测到额外或缺失的控制目标，已停止编辑。"; return false; }
+        }
+        return true;
+    }
+
+    private void DrawExisting()
+    {
+        EditorGUILayout.HelpBox("读取已有生成器结构，保留物品、图标和菜单参数。删除开关时保留原目标槽位及其全部子物体。", MessageType.Info);
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            editRoot = (GameObject)EditorGUILayout.ObjectField("互斥组总父级", editRoot, typeof(GameObject), true);
+            if (GUILayout.Button("使用选中", GUILayout.Width(80)))
+            {
+                editRoot = Selection.activeGameObject;
+                for (var t = editRoot ? editRoot.transform : null; t; t = t.parent)
+                {
+                    editRoot = t.gameObject;
+                    if (ReadExisting(out _, out _, out _)) break;
+                }
+            }
+        }
+        if (!ReadExisting(out var items, out var slots, out var error))
+        { EditorGUILayout.HelpBox(error, MessageType.Warning); return; }
+        if (iconRoot != editRoot) { iconRoot = editRoot; dirtyShot = true; }
+        EditorGUILayout.LabelField("已识别 " + items.Length + " 个开关", EditorStyles.boldLabel);
+        using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling))
+        {
+            for (int n = 0; n < items.Length; n++)
+            {
+                var item = items[n]; var slot = slots[n];
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (item.Control.icon) GUILayout.Label(item.Control.icon, GUILayout.Width(32), GUILayout.Height(32));
+                    var name = EditorGUILayout.DelayedTextField(item.Control.name);
+                    if (name != item.Control.name) { Undo.RecordObject(item, "修改菜单名称"); item.Control.name = name; EditorUtility.SetDirty(item); PrefabUtility.RecordPrefabInstancePropertyModifications(item); }
+                    if (GUILayout.Button(slot.name + " (" + slot.transform.childCount + ")", GUILayout.Width(125))) { Selection.activeGameObject = slot; EditorGUIUtility.PingObject(slot); }
+                    using (new EditorGUI.DisabledScope(items.Length <= 1 || item.transform.childCount != 0 || item.GetComponents<Component>().Length != 3))
+                        if (GUILayout.Button("删除", GUILayout.Width(48)))
+                        {
+                            if (EditorUtility.DisplayDialog("删除开关", "保留目标槽位及物品，但它将不再受互斥开关控制。继续？", "删除", "取消"))
+                            { ChangeExisting(items, slots, n, 0); GUIUtility.ExitGUI(); }
+                        }
+                }
+            }
+            addCount = Mathf.Clamp(EditorGUILayout.IntField("新增数量", addCount), 1, 255);
+            using (new EditorGUI.DisabledScope(items.Length + addCount > 255))
+                if (GUILayout.Button("添加开关", GUILayout.Height(30))) { ChangeExisting(items, slots, -1, addCount); GUIUtility.ExitGUI(); }
+        }
+    }
+
+    private void ChangeExisting(ModularAvatarMenuItem[] items, GameObject[] slots, int remove, int count)
+    {
+        Undo.IncrementCurrentGroup(); int undo = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("编辑 MA 互斥开关");
+        try
+        {
+            var menu = items.ToList(); var targets = slots.ToList();
+            var template = items[0]; var parent = template.transform.parent;
+            if (remove >= 0)
+            {
+                var old = menu[remove]; var slot = targets[remove];
+                menu.RemoveAt(remove); targets.RemoveAt(remove);
+                // Preserve the slot and all children; disable the unmanaged slot.
+                Undo.RecordObject(slot, "关闭已移除的目标槽位"); slot.SetActive(false);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(slot);
+                Undo.DestroyObjectImmediate(old.gameObject);
+            }
+            for (int n = 0; n < count; n++)
+            {
+                int id = 0;
+                while (editRoot.transform.Find("Slot" + id) || parent.Find("开关" + id)) id++;
+                var slot = new GameObject("Slot" + id); Undo.RegisterCreatedObjectUndo(slot, "新增目标");
+                Undo.SetTransformParent(slot.transform, editRoot.transform, "新增目标");
+                slot.transform.localPosition = Vector3.zero; slot.transform.localRotation = Quaternion.identity; slot.transform.localScale = Vector3.one;
+                var go = new GameObject("开关" + id); Undo.RegisterCreatedObjectUndo(go, "新增菜单");
+                Undo.SetTransformParent(go.transform, parent, "新增菜单");
+                var item = Undo.AddComponent<ModularAvatarMenuItem>(go);
+                item.Control = new VRCExpressionsMenu.Control { name = go.name, type = VRCExpressionsMenu.Control.ControlType.Toggle,
+                    parameter = new VRCExpressionsMenu.Control.Parameter { name = template.Control.parameter.name }, value = 1f };
+                item.automaticValue = true; item.isSaved = template.isSaved; item.isSynced = template.isSynced; item.isDefault = false;
+                Undo.AddComponent<ModularAvatarObjectToggle>(go);
+                menu.Add(item); targets.Add(slot);
+            }
+            bool hasDefault = menu.Any(m => m.isDefault);
+            for (int n = 0; n < menu.Count; n++)
+            {
+                var item = menu[n]; var toggle = item.GetComponent<ModularAvatarObjectToggle>();
+                Undo.RegisterCompleteObjectUndo(toggle, "更新互斥引用");
+                toggle.Objects = targets.Select((slot,j) => new ToggledObject { Object = new AvatarObjectReference(slot), Active = n == j }).ToList();
+                EditorUtility.SetDirty(toggle); PrefabUtility.RecordPrefabInstancePropertyModifications(toggle);
+                if (!hasDefault && n == 0) { Undo.RecordObject(item, "恢复默认开关"); item.isDefault = true; EditorUtility.SetDirty(item); PrefabUtility.RecordPrefabInstancePropertyModifications(item); }
+            }
+            dirtyShot = true; iconMode = WriteMode.MissingOnly;
+            Undo.CollapseUndoOperations(undo);
+        }
+        catch (Exception ex) { Undo.RevertAllDownToGroup(undo); Debug.LogException(ex); EditorUtility.DisplayDialog("修改失败", ex.Message, "确定"); }
+    }
 
     private void ApplyNamePreset()
     {
