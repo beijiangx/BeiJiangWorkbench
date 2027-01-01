@@ -21,10 +21,10 @@ namespace BeiJiangTools.Workbench
         [NonSerialized] private GUIStyle navStyle, cardTitle, cardBody, sectionStyle, headingStyle;
         [NonSerialized] private bool skin;
 
-        [MenuItem("北酱工具/改模工作台", false, -100)]
+        [MenuItem("北酱工具/北酱工作台", false, -100)]
         public static void Open()
         {
-            var window = GetWindow<BeiJiangWorkbench>("北酱改模工作台");
+            var window = GetWindow<BeiJiangWorkbench>("北酱工作台");
             window.minSize = new Vector2(810, 590);
             window.Show();
         }
@@ -343,6 +343,18 @@ namespace BeiJiangTools.Workbench
             }
         }
 
+        private void HeaderLink(string title, string tip, string url, Color tint)
+        {
+            Color previous = GUI.backgroundColor;
+            try
+            {
+                GUI.backgroundColor = Color.Lerp(Color.white, tint, .48f);
+                if (GUILayout.Button(new GUIContent(title, tip), EditorStyles.miniButton, GUILayout.Width(66), GUILayout.Height(25)))
+                    Application.OpenURL(url);
+            }
+            finally { GUI.backgroundColor = previous; }
+        }
+
         private void DrawHeader(BeiJiangToolModule module)
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -356,7 +368,15 @@ namespace BeiJiangTools.Workbench
                     using (new EditorGUILayout.VerticalScope())
                     {
                         GUILayout.Space(3);
-                        GUILayout.Label("北酱改模工作台", headingStyle);
+                        using (new EditorGUILayout.HorizontalScope())
+                        {
+                            GUILayout.Label("北酱工作台", headingStyle, GUILayout.ExpandWidth(false));
+                            GUILayout.Space(10);
+                            HeaderLink("Bilibili", "访问北酱的 B 站主页", "https://space.bilibili.com/8427847", new Color(.98f,.48f,.68f));
+                            HeaderLink("GitHub", "查看插件发布页面", "https://beijiangx.github.io/BeiJiangWorkbench/", new Color(.53f,.65f,.94f));
+                            HeaderLink("BOOTH", "访问北酱的 BOOTH 商店", "https://akbj.booth.pm", new Color(.98f,.48f,.48f));
+                            GUILayout.FlexibleSpace();
+                        }
                         GUILayout.Label("Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
                             { normal = { textColor = Accent } });
                     }
