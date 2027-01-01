@@ -1,7 +1,7 @@
 {
   "name": "com.beijiangx.workbench",
   "displayName": "北酱工作台 · BeiJiang Workbench",
-  "version": "1.27.4",
+  "version": "1.27.5",
   "unity": "2022.3",
   "description": "VRChat Avatar 编辑工具，含表情管理器、捏脸窗口、MA 菜单、图标拍摄、材质编辑、资源整理和场景备份。",
   "author": {"name": "beijiangx", "url": "https://github.com/beijiangx"},
