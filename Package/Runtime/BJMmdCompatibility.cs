@@ -7,6 +7,9 @@ using VRC.SDKBase;
 public sealed class BJMmdCompatibility : MonoBehaviour, IEditorOnly
 {
     public string menuName = "MMD 模式";
+    public bool useCustomIcon;
+    public Texture2D customIcon;
+    public Color iconColor = Color.white;
     public string parameter = "BJ_MMD";
     public bool saved;
     public bool synced = true;
