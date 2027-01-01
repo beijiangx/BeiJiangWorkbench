@@ -247,8 +247,10 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     if (item.Control.icon) GUILayout.Label(item.Control.icon, GUILayout.Width(32), GUILayout.Height(32));
-                    var name = EditorGUILayout.DelayedTextField(item.Control.name);
-                    if (name != item.Control.name) { Undo.RecordObject(item, "修改菜单名称"); item.Control.name = name; EditorUtility.SetDirty(item); PrefabUtility.RecordPrefabInstancePropertyModifications(item); }
+                    var currentName = string.IsNullOrEmpty(item.label) ? item.Control.name : item.label;
+                    var name = EditorGUILayout.DelayedTextField(currentName);
+                    if (name != currentName) { Undo.RecordObject(item, "修改菜单名称"); item.Control.name = name; item.label = name; EditorUtility.SetDirty(item); PrefabUtility.RecordPrefabInstancePropertyModifications(item); }
+                    SyncAccessoryMenuName(item,slot);
                     if (GUILayout.Button(slot.name + " (" + slot.transform.childCount + ")", GUILayout.Width(125))) { Selection.activeGameObject = slot; EditorGUIUtility.PingObject(slot); }
                     using (new EditorGUI.DisabledScope(items.Length <= 1 || slot.transform.Find("__BJ_配件子菜单") || item.transform.childCount != 0 || item.GetComponents<Component>().Length != 3))
                         if (GUILayout.Button("删除", GUILayout.Width(48)))
@@ -268,6 +270,24 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
     [SerializeField] private GameObject accessorySlot;
     [SerializeField] private bool accessoryGroupSelection;
     [SerializeField] private bool accessoryAutoIcon = true;
+    private static string AccessoryMenuName(ModularAvatarMenuItem source)
+    {
+        return (string.IsNullOrEmpty(source.label) ? source.Control.name : source.label) + " 开关";
+    }
+
+    private static void SyncAccessoryMenuName(ModularAvatarMenuItem source, GameObject slot)
+    {
+        var child=slot.transform.Find("__BJ_配件子菜单");
+        if(!child) return;
+        var group=child.GetComponent<ModularAvatarMenuItem>();
+        if(!group || group.Control==null || !child.GetComponent<ModularAvatarMenuInstaller>()) return;
+        var name=AccessoryMenuName(source);
+        if(group.Control.name==name && group.label==name) return;
+        Undo.RecordObject(group,"同步服装子菜单名称");
+        group.Control.name=name; group.label=name;
+        EditorUtility.SetDirty(group); PrefabUtility.RecordPrefabInstancePropertyModifications(group);
+    }
+
     private void DrawAccessories(ModularAvatarMenuItem[] items, GameObject[] slots)
     {
         EditorGUILayout.Space(8);
@@ -275,7 +295,7 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
         int index = Array.IndexOf(slots, accessorySlot);
         using (new EditorGUILayout.HorizontalScope())
         {
-            index = EditorGUILayout.Popup("所属服装", Mathf.Max(0,index), items.Select(m => m.Control.name).ToArray());
+            index = EditorGUILayout.Popup("所属服装", Mathf.Max(0,index), items.Select(m => string.IsNullOrEmpty(m.label) ? m.Control.name : m.label).ToArray());
             using (new EditorGUI.DisabledScope(index==0))
                 if (GUILayout.Button("◀",GUILayout.Width(30))) index--;
             using (new EditorGUI.DisabledScope(index==slots.Length-1))
@@ -333,7 +353,8 @@ public partial class MAMutualSwitchModule : BeiJiangToolModule
             {
                 var go=NewChild("__BJ_配件子菜单",container);
                 group=Undo.AddComponent<ModularAvatarMenuItem>(go);
-                group.Control=new VRCExpressionsMenu.Control { name=source.Control.name+" 配件",type=VRCExpressionsMenu.Control.ControlType.SubMenu };
+                group.Control=new VRCExpressionsMenu.Control { name=AccessoryMenuName(source),type=VRCExpressionsMenu.Control.ControlType.SubMenu };
+                group.label=AccessoryMenuName(source);
                 group.MenuSource=SubmenuSource.Children;
                 var installer=Undo.AddComponent<ModularAvatarMenuInstaller>(go);
                 var targetGo=NewChild(source.name+" 配件菜单安装位置",source.transform.parent);
