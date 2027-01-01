@@ -146,11 +146,12 @@ namespace BeiJiangTools.Workbench
 
         private void InitLayout()
         {
-            if (order != null && portrait != null) return;
+            if (order != null && otherTools != null) return;
             var ids = BeiJiangToolRegistry.Tools.Select(x => x.Info.Id).ToList();
             order = EditorPrefs.GetString(Pref + "Order", "").Split('|').Where(ids.Contains)
                 .Concat(ids).Distinct().ToList();
             pinned = new HashSet<string>(EditorPrefs.GetString(Pref + "Pins", "").Split('|').Where(ids.Contains));
+            otherTools = new HashSet<string>(EditorPrefs.GetString(Pref + "OtherTools", "suffix|rename|lock").Split('|').Where(ids.Contains));
             string path = AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(this));
             if (!string.IsNullOrEmpty(path))
                 portrait = LoadArtwork(path.Substring(0, path.LastIndexOf('/') + 1) + "BeiJiangAvatar.png");
@@ -160,6 +161,7 @@ namespace BeiJiangTools.Workbench
         {
             EditorPrefs.SetString(Pref + "Order", string.Join("|", order));
             EditorPrefs.SetString(Pref + "Pins", string.Join("|", order.Where(pinned.Contains)));
+            EditorPrefs.SetString(Pref + "OtherTools", string.Join("|", order.Where(otherTools.Contains)));
             Repaint();
             GUIUtility.ExitGUI();
         }
@@ -170,19 +172,55 @@ namespace BeiJiangTools.Workbench
             SaveLayout();
         }
 
-        private static bool IsOther(string id) => id == "suffix" || id == "rename" || id == "lock";
+        [NonSerialized] private HashSet<string> otherTools;
+        private bool IsOther(string id) => otherTools.Contains(id);
         private int ToolGroup(string id) => pinned.Contains(id) ? 0 : IsOther(id) ? 2 : 1;
         private bool OtherExpanded => EditorPrefs.GetBool(Pref + "OtherExpanded", false);
         private bool ShowOther => OtherExpanded || editing || !string.IsNullOrWhiteSpace(search);
-        private void Move(string id, int direction)
+        private const string DragKey = "BeiJiang.Workbench.ToolDrag";
+        private void DragTarget(Rect rect, int group, string target = null)
         {
-            var group = order.Where(x => ToolGroup(x) == ToolGroup(id)).ToList();
-            int next = group.IndexOf(id) + direction;
-            if (next < 0 || next >= group.Count) return;
-            int from = order.IndexOf(id), to = order.IndexOf(group[next]);
-            order[from] = order[to];
-            order[to] = id;
-            SaveLayout();
+            if (!editing) return;
+            var e = Event.current;
+            if (!rect.Contains(e.mousePosition)) return;
+            if (e.type == EventType.MouseDrag && target != null && e.button == 0)
+            {
+                DragAndDrop.PrepareStartDrag();
+                DragAndDrop.objectReferences = Array.Empty<UnityEngine.Object>();
+                DragAndDrop.SetGenericData(DragKey, target);
+                DragAndDrop.StartDrag("移动工具");
+                e.Use();
+                return;
+            }
+            var id = DragAndDrop.GetGenericData(DragKey) as string;
+            if (string.IsNullOrEmpty(id) || !order.Contains(id) || id == target) return;
+            bool after = e.mousePosition.y >= rect.center.y;
+            if (e.type == EventType.DragUpdated || e.type == EventType.DragPerform)
+            {
+                DragAndDrop.visualMode = DragAndDropVisualMode.Move;
+                if (e.type == EventType.DragPerform)
+                {
+                    DragAndDrop.AcceptDrag();
+                    DragAndDrop.SetGenericData(DragKey, null);
+                    if (group == 0) pinned.Add(id);
+                    else
+                    {
+                        pinned.Remove(id);
+                        if (group == 2) otherTools.Add(id); else otherTools.Remove(id);
+                    }
+                    order.Remove(id);
+                    int index = target != null ? order.IndexOf(target) + (after ? 1 : 0) : order.FindLastIndex(x => ToolGroup(x) == group) + 1;
+                    order.Insert(Mathf.Clamp(index, 0, order.Count), id);
+                    e.Use();
+                    SaveLayout();
+                }
+                else { e.Use(); Repaint(); }
+            }
+            if (e.type == EventType.Repaint)
+            {
+                if (target == null) EditorGUI.DrawRect(rect, new Color(Accent.r, Accent.g, Accent.b, .22f));
+                else EditorGUI.DrawRect(new Rect(rect.x, after ? rect.yMax-2 : rect.y, rect.width, 2), Accent);
+            }
         }
 
         private IEnumerable<BeiJiangToolInfo> Filtered()
@@ -472,7 +510,7 @@ namespace BeiJiangTools.Workbench
             r.y += (height - size) * 0.5f;
             r.height = size;
             GUI.DrawTexture(r, icon, ScaleMode.ScaleToFit, true);
-            if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && r.Contains(Event.current.mousePosition))
+            if (!editing && Event.current.type == EventType.MouseDown && Event.current.button == 0 && r.Contains(Event.current.mousePosition))
                 SwitchTo(id);
         }
 
@@ -515,7 +553,7 @@ namespace BeiJiangTools.Workbench
                         GUIUtility.ExitGUI();
                     }
                     GUILayout.Space(4);
-                    if (RoundShortcut(editing ? "完成" : "排序", editing ? "完成排序" : "调整工具顺序", active: editing))
+                    if (RoundShortcut(editing ? "完成" : "排序", editing ? "完成排序" : "拖动工具调整顺序和分类", active: editing))
                     {
                         editing = !editing;
                         sidebarScroll = Vector2.zero;
@@ -543,6 +581,7 @@ namespace BeiJiangTools.Workbench
                     {
                         order = BeiJiangToolRegistry.Tools.Select(t => t.Info.Id).ToList();
                         pinned.Clear();
+                        otherTools = new HashSet<string>(new[] { "suffix", "rename", "lock" });
                         SaveLayout();
                     }
                 }
@@ -550,10 +589,12 @@ namespace BeiJiangTools.Workbench
                 using (var sc = new EditorGUILayout.ScrollViewScope(sidebarScroll))
                 {
                     sidebarScroll = sc.scrollPosition;
-                    foreach (var group in Filtered().GroupBy(t => ToolGroup(t.Info.Id)))
+                    foreach (int group in new[] { 0, 1, 2 })
                     {
+                        var items = Filtered().Where(t => ToolGroup(t.Info.Id) == group).ToList();
+                        if (items.Count == 0 && !editing && group != 2) continue;
                         GUILayout.Space(5);
-                        if (group.Key == 2)
+                        if (group == 2)
                         {
                             bool expanded = EditorGUILayout.Foldout(ShowOther, "其他工具", true, EditorStyles.foldoutHeader);
                             if (expanded != ShowOther && !editing && string.IsNullOrWhiteSpace(search))
@@ -565,9 +606,9 @@ namespace BeiJiangTools.Workbench
                             if (!ShowOther) continue;
                         }
                         else
-                            GUILayout.Label(group.Key == 0 ? "已置顶" : "工具列表", new GUIStyle(sectionStyle)
-                                { normal = { textColor = group.Key == 0 ? Gold : Accent } });
-                        var items = group.ToList();
+                            GUILayout.Label(group == 0 ? "已置顶" : "工具列表", new GUIStyle(sectionStyle)
+                                { normal = { textColor = group == 0 ? Gold : Accent } });
+                        if (editing) DragTarget(GUILayoutUtility.GetLastRect(), group);
                         for (int i = 0; i < items.Count; i++)
                         {
                             string id = items[i].Info.Id;
@@ -577,16 +618,19 @@ namespace BeiJiangTools.Workbench
                                 DrawGradient(row.rect, id, id == activeId);
                                 GUILayout.Space(5);
                                 ToolIcon(id, 21, 32);
-                                if (NavButton(items[i].Info.Title, id == activeId, true)) SwitchTo(id);
                                 if (editing)
                                 {
-                                    using (new EditorGUI.DisabledScope(i == 0))
-                                        if (GUILayout.Button("↑", GUILayout.Width(23), GUILayout.Height(30))) Move(id,-1);
-                                    using (new EditorGUI.DisabledScope(i == items.Count - 1))
-                                        if (GUILayout.Button("↓", GUILayout.Width(23), GUILayout.Height(30))) Move(id,1);
+                                    GUILayout.Label("≡  " + items[i].Info.Title, navStyle, GUILayout.Height(32), GUILayout.ExpandWidth(true));
                                 }
+                                else if (NavButton(items[i].Info.Title, id == activeId, true)) SwitchTo(id);
                                 DrawPin(id);
                             }
+                            if (editing) DragTarget(GUILayoutUtility.GetLastRect(), group, id);
+                        }
+                        if (editing && items.Count == 0)
+                        {
+                            GUILayout.Label("拖到这里", EditorStyles.centeredGreyMiniLabel, GUILayout.Height(28));
+                            DragTarget(GUILayoutUtility.GetLastRect(), group);
                         }
                     }
                     if (!Filtered().Any()) GUILayout.Label("无匹配工具", EditorStyles.miniLabel);
@@ -660,7 +704,7 @@ namespace BeiJiangTools.Workbench
             {
                 pageScroll = area.scrollPosition;
                 GUILayout.Space(6);
-                GUILayout.Label(editing ? "用左侧箭头调整组内顺序，星标可切换置顶。" : "点击星标置顶常用工具", sectionStyle);
+                GUILayout.Label(editing ? "拖动左侧工具调整顺序或分类，星标可切换置顶。" : "点击星标置顶常用工具", sectionStyle);
                 foreach (var tool in Filtered().Where(t => ToolGroup(t.Info.Id) != 2 || ShowOther))
                 {
                     string id = tool.Info.Id;
