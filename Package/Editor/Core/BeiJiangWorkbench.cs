@@ -515,7 +515,7 @@ namespace BeiJiangTools.Workbench
                     HeaderLink(new Rect(header.x+140, header.y+24,66,20), "BOOTH", "访问北酱的 BOOTH 商店", "https://akbj.booth.pm", new Color(.98f,.48f,.48f));
                     GUI.Label(new Rect(header.x, header.y+46,header.width,16), "Avatar Workbench   /   " + (UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BeiJiangWorkbench).Assembly)?.version ?? "开发版"), new GUIStyle(EditorStyles.miniBoldLabel)
                         { normal = { textColor = Accent } });
-                    if (GUI.Button(new Rect(header.x+220,header.y+45,100,18), checkingUpdate ? "检查中…" : HasUpdate ? "更新 " + latestVersion : "检查更新", EditorStyles.miniButton)) UpdateMenu();
+                    if (GUI.Button(new Rect(header.x+210,header.y+24,100,20), checkingUpdate ? "检查中…" : HasUpdate ? "更新 " + latestVersion : "检查更新", EditorStyles.miniButton)) UpdateMenu();
                     GUILayout.FlexibleSpace();
 
                 }
