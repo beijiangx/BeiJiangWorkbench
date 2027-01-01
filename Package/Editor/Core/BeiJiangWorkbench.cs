@@ -250,6 +250,7 @@ namespace BeiJiangTools.Workbench
 
         public static Func<global::BJIconStudioModule,string> SingleToggleAction;
         public static Func<string> BindHeadAction;
+        public static Func<string> EyeSwitchAction;
         private void DrawHeadShortcut()
         {
             bool available = BindHeadAction != null && Selection.activeTransform != null &&
@@ -402,7 +403,7 @@ namespace BeiJiangTools.Workbench
                 {
                     GUILayout.FlexibleSpace();
                     DrawHeadShortcut();
-                    GUILayout.Space(12);
+                    GUILayout.Space(4);
                     if (RoundShortcut("开关", "为选中部件创建 MA 独立开关，并加入图标拍摄",
                         SingleToggleAction != null && Selection.gameObjects.Length>0 &&
                         !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling))
@@ -419,7 +420,18 @@ namespace BeiJiangTools.Workbench
                         Repaint();
                         GUIUtility.ExitGUI();
                     }
-                    GUILayout.Space(12);
+                    GUILayout.Space(4);
+                    var eyeTarget = Selection.activeGameObject;
+                    bool canAttach = EyeSwitchAction != null && eyeTarget && Selection.gameObjects.Length == 1 &&
+                        !EditorUtility.IsPersistent(eyeTarget) && eyeTarget.scene.IsValid() &&
+                        !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling;
+                    if (RoundShortcut("眼睛", "眼睛材质切换器 · 挂载到层级中选中的单个物体", canAttach))
+                    {
+                        ShowNotification(new GUIContent(EyeSwitchAction()));
+                        Repaint();
+                        GUIUtility.ExitGUI();
+                    }
+                    GUILayout.Space(4);
                     if (RoundShortcut(editing ? "完成" : "排序", editing ? "完成排序" : "调整工具顺序", active: editing))
                     {
                         editing = !editing;

@@ -1,7 +1,7 @@
 {
   "name": "BeiJiangTools.Lock",
   "rootNamespace": "",
-  "references": [],
+  "references": ["nadena.dev.modular-avatar.core"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
