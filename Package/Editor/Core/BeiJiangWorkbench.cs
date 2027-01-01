@@ -29,16 +29,25 @@ namespace BeiJiangTools.Workbench
             window.Show();
         }
 
+        private const string WindowStateKey = "BeiJiang.Workbench.WindowState.v1";
+        [NonSerialized] private GameObject[] sceneAvatars;
+        private void InvalidateAvatars() { sceneAvatars = null; Repaint(); }
         private void OnEnable()
         {
             minSize = new Vector2(810, 590);
+            string saved = SessionState.GetString(WindowStateKey, "");
+            if (!string.IsNullOrEmpty(saved))
+            {
+                try { EditorJsonUtility.FromJsonOverwrite(saved, this); }
+                catch (Exception ex) { Debug.LogWarning("北酱工作台：恢复窗口设置失败：" + ex.Message); }
+            }
             wantsMouseMove = true;
             if (modules == null) modules = new List<BeiJiangToolModule>();
             modules.RemoveAll(x => x == null);
             attached = new HashSet<BeiJiangToolModule>();
             scrollByTool = new Dictionary<string, Vector2>(StringComparer.Ordinal);
             Selection.selectionChanged += Repaint;
-            EditorApplication.hierarchyChanged += Repaint;
+            EditorApplication.hierarchyChanged += InvalidateAvatars;
             EditorApplication.projectChanged += Repaint;
             Undo.undoRedoPerformed += Repaint;
         }
@@ -60,7 +69,7 @@ namespace BeiJiangTools.Workbench
                 rowGradients.Clear();
             }
             Selection.selectionChanged -= Repaint;
-            EditorApplication.hierarchyChanged -= Repaint;
+            EditorApplication.hierarchyChanged -= InvalidateAvatars;
             EditorApplication.projectChanged -= Repaint;
             Undo.undoRedoPerformed -= Repaint;
             if (attached != null)
@@ -68,6 +77,8 @@ namespace BeiJiangTools.Workbench
                 foreach (var tool in attached.ToArray()) tool.Detach();
                 attached.Clear();
             }
+            try { SessionState.SetString(WindowStateKey, EditorJsonUtility.ToJson(this)); }
+            catch (Exception ex) { Debug.LogWarning("北酱工作台：保存窗口设置失败：" + ex.Message); }
         }
 
         private void EnsureStyles()
@@ -574,7 +585,7 @@ namespace BeiJiangTools.Workbench
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     EditorGUILayout.LabelField("全局 Avatar", GUILayout.Width(82));
-                    sharedAvatar = (GameObject)EditorGUILayout.ObjectField(sharedAvatar, typeof(GameObject), true);
+                    DrawAvatarPicker();
                     using (new EditorGUI.DisabledScope(Selection.activeGameObject == null))
                     {
                         if (GUILayout.Button("从层级获取", GUILayout.Width(90))) SetFromHierarchy();
@@ -611,6 +622,37 @@ namespace BeiJiangTools.Workbench
                 }
             }
         }
+
+        private void DrawAvatarPicker()
+        {
+            if (sceneAvatars == null || Event.current.type == EventType.Layout)
+            {
+                if (sceneAvatars == null)
+                {
+                    var found = new List<GameObject>();
+                    for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+                    {
+                        var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                        if (!scene.isLoaded || !scene.IsValid() || EditorSceneManagerPreview(scene)) continue;
+                        foreach (var root in scene.GetRootGameObjects())
+                            foreach (var component in root.GetComponentsInChildren<MonoBehaviour>(false))
+                                if (component && component.GetType().FullName == "VRC.SDK3.Avatars.Components.VRCAvatarDescriptor" && component.gameObject.activeInHierarchy)
+                                    found.Add(component.gameObject);
+                    }
+                    sceneAvatars = found.Distinct().OrderBy(x => x.name, StringComparer.OrdinalIgnoreCase).ToArray();
+                }
+            }
+            var avatars = sceneAvatars.Where(x => x && x.activeInHierarchy).ToArray();
+            if (sharedAvatar && !sharedAvatar.activeInHierarchy) sharedAvatar = null;
+            int index = Array.IndexOf(avatars, sharedAvatar) + 1;
+            var labels = new List<string> { "请选择 Avatar（" + avatars.Length + " 个）" };
+            labels.AddRange(avatars.Select(x => x.name + (avatars.Count(a => a.name == x.name) > 1 ? " · " + x.scene.name + "/" + x.GetInstanceID() : "")));
+            int next = EditorGUILayout.Popup(index, labels.ToArray());
+            if (next != index) sharedAvatar = next == 0 ? null : avatars[next - 1];
+            if (GUILayout.Button("↻", GUILayout.Width(25))) { sceneAvatars = null; Repaint(); }
+        }
+        private static bool EditorSceneManagerPreview(UnityEngine.SceneManagement.Scene scene)
+            => UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(scene);
 
         private void SetFromHierarchy()
         {
